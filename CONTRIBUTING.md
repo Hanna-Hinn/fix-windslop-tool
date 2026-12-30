@@ -69,7 +69,7 @@ These are the rules every change is reviewed against.
 1. Add a facts record and a probe that fills it (see `Battery.cs` for a small example).
 2. Add a pure `Check(facts, now)` function that returns a `CheckResult`, or `null` when the check does not apply.
 3. Write tests for the check function in `tests/Windslop.Core.Tests`, built from realistic facts: the healthy case, each warning, the "could not be read" case, and the "does not apply" case.
-4. Register it in `Scanner.cs`.
+4. Register it in `Scanner.cs`: start the probe with `run.Start(...)` and add its id to `ProbeOrder`. Probes run side by side, so a probe must not rely on another probe's result or share anything it writes to with one. The graphics chain in `Scanner.cs` shows what to do when one really needs another's facts.
 5. Add a row to the check table in `README.md`.
 6. Run a real scan and read the result as if it were your own PC: `dotnet run --project src/Windslop.Cli -- --out scan.json`
 

@@ -30,36 +30,23 @@ public static class Scanner
 
     public static string ToolVersion => AppVersion.Current;
 
-    public static ScanResult Run(Action<string>? progress = null)
+    /// <summary>The probes in the order the scan lists them. It no longer is the order they finish in.</summary>
+    static readonly string[] ProbeOrder =
+    [
+        "memory", "shutdowns", "graphics", GpuSwitching.Id, "battery", "background", "network", "disk", "devices", "hardware",
+        "security", "firewall", "updates", "platform", "encryption", "accounts", "exposure", "logs",
+    ];
+
+    /// <param name="progress">Told what the scan is doing.</param>
+    /// <param name="parallel">How many probes may run at the same moment. Left out, the scan picks a number that suits the PC; 1 runs them one after another.</param>
+    public static ScanResult Run(Action<string>? progress = null, int? parallel = null)
     {
         var clock = Stopwatch.StartNew();
         var now = DateTime.Now;
         var elevated = Elevated.IsElevated();
         var checks = new List<CheckResult>();
+        var run = new ProbeRunner(ProbeOrder, parallel ?? ProbeRunner.DefaultLimit, progress);
 
-        // One broken probe must not take the whole scan down: it becomes a "not checked" entry instead.
-        // How each probe went is kept too: a probe that is slow or fails on one kind of PC is how the scan gets better.
-        var probes = new List<ProbeRun>();
-        T? Step<T>(string label, string category, string id, string title, Func<T> probe) where T : class
-        {
-            progress?.Invoke(label);
-            var timer = Stopwatch.StartNew();
-            try
-            {
-                var facts = probe();
-                probes.Add(new ProbeRun(id, (int)timer.ElapsedMilliseconds, true));
-                return facts;
-            }
-            catch (Exception e)
-            {
-                probes.Add(new ProbeRun(id, (int)timer.ElapsedMilliseconds, false, e.GetType().Name));
-                checks.Add(new CheckResult(id, title, Severity.NotChecked, "Could not be read",
-                    "This check failed to run, so it has no result.", [], "Not applicable: nothing was measured.", "Scan again.",
-                    [$"{e.GetType().Name}: {e.Message}"])
-                { Category = category });
-                return null;
-            }
-        }
         void Add(string category, Func<CheckResult?> build)
         {
             try { if (build() is { } c) checks.Add(c with { Category = category }); }
@@ -73,32 +60,61 @@ public static class Scanner
         const string performance = "performance", security = "security", device = "device", logsGroup = "logs";
         var systemDrive = (Path.GetPathRoot(Environment.GetFolderPath(Environment.SpecialFolder.Windows)) ?? @"C:\").TrimEnd('\\');
 
-        // Processor use is sampled first, before the other probes add load of their own.
-        var procs = Step("Measuring running programs", performance, "memory", "Memory", () => Processes.Probe()) ?? new ProcessFacts(0, []);
+        // Processor use is sampled first and alone, before the other probes add load of their own.
+        var procs = run.Step("Measuring running programs", performance, "memory", "Memory", () => Processes.Probe()) ?? new ProcessFacts(0, []);
         var memory = Processes.ProbeMemory();
-        var shutdowns = Step("Reading shutdown history", performance, "shutdowns", "Shutdowns", Shutdowns.Probe) ?? new ShutdownFacts(null, [], [], [], []);
-        var graphics = Step("Checking graphics cards", performance, "graphics", "Graphics", () => Graphics.Probe(shutdowns.Bugchecks));
-        var switching = graphics == null ? null : Step("Reading the graphics card's history", performance, GpuSwitching.Id, "Graphics card switching", () =>
+
+        // The rest only read, and do not depend on each other, so they run side by side. The exception is the graphics
+        // chain: the graphics check needs the crashes from the shutdown history, and the switching history needs the cards.
+        var chainTask = ProbeRunner.Start(() =>
         {
-            var facts = GpuSwitching.Probe(graphics);
-            return new Switching(facts, GpuSwitching.Analyze(facts));
+            var history = run.Step("Reading shutdown history", performance, "shutdowns", "Shutdowns", Shutdowns.Probe) ?? new ShutdownFacts(null, [], [], [], []);
+            var cards = run.Step("Checking graphics cards", performance, "graphics", "Graphics", () => Graphics.Probe(history.Bugchecks));
+            var switches = cards == null ? null : run.Step("Reading the graphics card's history", performance, GpuSwitching.Id, "Graphics card switching", () =>
+            {
+                var facts = GpuSwitching.Probe(cards);
+                return new Switching(facts, GpuSwitching.Analyze(facts));
+            });
+            return (history, cards, switches);
         });
-        var battery = Step("Reading the battery", device, "battery", "Battery", () => new Box<BatteryFacts?>(Battery.Probe()))?.Value;
-        var background = Step("Counting background software", performance, "background", "Background load", () => Background.Probe(procs));
-        var network = Step("Checking network ports", performance, "network", "Network ports", Network.Probe);
-        var disk = Step("Checking drives", device, "disk", "Disk", Disk.Probe);
-        var devices = Step("Listing devices", device, "devices", "Devices and drivers", Devices.Probe);
-        var hardware = Step("Reading hardware errors", device, "hardware", "Hardware errors", Hardware.Probe);
-        var antivirus = Step("Checking antivirus", security, "security", "Antivirus", Security.Probe);
-        var firewall = Step("Checking the firewall", security, "firewall", "Firewall", Firewall.Probe);
-        var updates = Step("Reading update history", security, "updates", "Windows updates", Updates.Probe);
-        var platform = Step("Checking boot and system protection", security, "platform", "Boot and system protection", Platform.Probe);
-        var encryption = Step("Checking drive encryption", security, "encryption", "Drive encryption", () => new Box<int?>(Encryption.Probe(systemDrive)));
-        var accounts = Step("Checking accounts", security, "accounts", "Accounts and sign-in", Accounts.Probe);
-        var exposure = Step("Checking remote access", security, "exposure", "Remote access and open ports", Exposure.Probe);
-        var logs = Step("Reviewing the Windows logs", logsGroup, "logs", "Windows logs", () => Logs.Probe(now));
+        var batteryTask = run.Start("Reading the battery", device, "battery", "Battery", () => new Box<BatteryFacts?>(Battery.Probe()));
+        var backgroundTask = run.Start("Counting background software", performance, "background", "Background load", () => Background.Probe(procs));
+        var networkTask = run.Start("Checking network ports", performance, "network", "Network ports", Network.Probe);
+        var diskTask = run.Start("Checking drives", device, "disk", "Disk", Disk.Probe);
+        var devicesTask = run.Start("Listing devices", device, "devices", "Devices and drivers", Devices.Probe);
+        var hardwareTask = run.Start("Reading hardware errors", device, "hardware", "Hardware errors", Hardware.Probe);
+        var antivirusTask = run.Start("Checking antivirus", security, "security", "Antivirus", Security.Probe);
+        var firewallTask = run.Start("Checking the firewall", security, "firewall", "Firewall", Firewall.Probe);
+        var updatesTask = run.Start("Reading update history", security, "updates", "Windows updates", Updates.Probe);
+        var platformTask = run.Start("Checking boot and system protection", security, "platform", "Boot and system protection", Platform.Probe);
+        var encryptionTask = run.Start("Checking drive encryption", security, "encryption", "Drive encryption", () => new Box<int?>(Encryption.Probe(systemDrive)));
+        var accountsTask = run.Start("Checking accounts", security, "accounts", "Accounts and sign-in", Accounts.Probe);
+        var exposureTask = run.Start("Checking remote access", security, "exposure", "Remote access and open ports", Exposure.Probe);
+        var logsTask = run.Start("Reviewing the Windows logs", logsGroup, "logs", "Windows logs", () => Logs.Probe(now));
+        // Not probes with a result of their own, but they wait on Windows too: the administrator readings and the PC's name plate.
+        var adminTask = ProbeRunner.Start(() => Elevated.Check(elevated));
+        var plateTask = ProbeRunner.Start(NamePlate);
+
+        var (shutdowns, graphics, switching) = chainTask.GetAwaiter().GetResult();
+        var battery = batteryTask.GetAwaiter().GetResult()?.Value;
+        var background = backgroundTask.GetAwaiter().GetResult();
+        var network = networkTask.GetAwaiter().GetResult();
+        var disk = diskTask.GetAwaiter().GetResult();
+        var devices = devicesTask.GetAwaiter().GetResult();
+        var hardware = hardwareTask.GetAwaiter().GetResult();
+        var antivirus = antivirusTask.GetAwaiter().GetResult();
+        var firewall = firewallTask.GetAwaiter().GetResult();
+        var updates = updatesTask.GetAwaiter().GetResult();
+        var platform = platformTask.GetAwaiter().GetResult();
+        var encryption = encryptionTask.GetAwaiter().GetResult();
+        var accounts = accountsTask.GetAwaiter().GetResult();
+        var exposure = exposureTask.GetAwaiter().GetResult();
+        var logs = logsTask.GetAwaiter().GetResult();
+        try { adminTask.Wait(); } catch (AggregateException) { } // reported below, as a check that failed
+        var plate = plateTask.GetAwaiter().GetResult();
         progress?.Invoke("Putting the results together");
 
+        checks.AddRange(run.Failures);
         Add(performance, () => Shutdowns.Check(shutdowns, now));
         // A card that is overdue on the charger is the switching check's finding, so the graphics check does not also call it missing.
         CheckResult? switchCheck = null;
@@ -125,7 +141,7 @@ public static class Scanner
         Add(logsGroup, () => logs == null ? null : Logs.Check(logs, now));
         Add(logsGroup, () => logs == null ? null : Logs.CheckApps(logs));
 
-        Add("admin", () => Elevated.Check(elevated));
+        Add("admin", () => adminTask.GetAwaiter().GetResult());
 
         // Advice is written per check; this is where one check's finding gets to put a caution on another's advice.
         checks = CrossChecks.Apply(checks, new CrossFacts(systemDrive, encryption?.Value, platform, hardware));
@@ -143,9 +159,9 @@ public static class Scanner
             logs == null ? null : Logs.Graph(logs),
             switching == null ? null : GpuSwitching.Graph(switching.Facts, switching.Stats, now));
 
-        var machine = Machine(memory, graphics);
+        var machine = Machine(plate, memory, graphics);
         var deviceInfo = devices == null ? null : Devices.Info(devices, machine, graphics, disk, now);
-        return new ScanResult(now, elevated, Math.Round(clock.Elapsed.TotalSeconds, 1), machine, Tiles(ordered, shutdowns, battery, memory, disk, now), ordered, graphs, deviceInfo, ToolVersion, probes);
+        return new ScanResult(now, elevated, Math.Round(clock.Elapsed.TotalSeconds, 1), machine, Tiles(ordered, shutdowns, battery, memory, disk, now), ordered, graphs, deviceInfo, ToolVersion, run.Runs);
     }
 
     sealed record Box<T>(T Value);
@@ -180,7 +196,10 @@ public static class Scanner
         return tiles;
     }
 
-    static MachineInfo Machine(MemoryFacts memory, GraphicsFacts? graphics)
+    sealed record Plate(string Model, string Cpu, string Os, string Build, string Bios);
+
+    /// <summary>What the PC says it is: maker and model, processor, Windows version, firmware version.</summary>
+    static Plate NamePlate()
     {
         var cs = Wmi.Query("SELECT Manufacturer, Model, SystemFamily FROM Win32_ComputerSystem").FirstOrDefault() ?? [];
         var family = cs.Str("SystemFamily");
@@ -196,7 +215,12 @@ public static class Scanner
             build = $"{key?.GetValue("CurrentBuild")}.{key?.GetValue("UBR")}";
         }
         catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException) { }
+        return new Plate($"{cs.Str("Manufacturer")} {model}".Trim(), cpu, $"{os} {display}".Trim(), build, bios);
+    }
+
+    static MachineInfo Machine(Plate plate, MemoryFacts memory, GraphicsFacts? graphics)
+    {
         var gpus = graphics?.Adapters.Select(a => a.Name).Distinct().ToList() ?? [];
-        return new MachineInfo($"{cs.Str("Manufacturer")} {model}".Trim(), cpu, Math.Round(memory.TotalBytes / 1073741824d, 1), gpus, $"{os} {display}".Trim(), build, bios);
+        return new MachineInfo(plate.Model, plate.Cpu, Math.Round(memory.TotalBytes / 1073741824d, 1), gpus, plate.Os, plate.Build, plate.Bios);
     }
 }

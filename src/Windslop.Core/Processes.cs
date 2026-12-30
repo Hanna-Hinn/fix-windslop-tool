@@ -51,40 +51,73 @@ public static class Processes
         ("opera", "Opera", null),
     ];
 
+    /// <summary>One process at the end of the measuring pause: its memory then, and the processor time it used during the pause.</summary>
+    public readonly record struct ProcessReading(string ProcessName, long PrivateBytes, double CpuMs);
+
     /// <summary>Takes two readings about a second apart so processor use can be measured.</summary>
     public static ProcessFacts Probe(int sampleMs = 1200)
     {
         var self = Environment.ProcessId;
-        var before = new Dictionary<int, TimeSpan>();
-        var procs = Process.GetProcesses();
-        foreach (var p in procs)
+        var first = Process.GetProcesses();
+        Process[] second = [];
+        try
         {
-            try { before[p.Id] = p.TotalProcessorTime; }
-            catch (Exception e) when (e is Win32Exception or InvalidOperationException or NotSupportedException) { }
-        }
-        var clock = Stopwatch.StartNew();
-        Thread.Sleep(sampleMs);
-        var elapsedMs = clock.Elapsed.TotalMilliseconds * Environment.ProcessorCount;
-
-        var groups = new Dictionary<string, (int Count, long Bytes, double CpuMs)>(StringComparer.OrdinalIgnoreCase);
-        foreach (var p in procs)
-        {
-            try
+            var before = new Dictionary<int, TimeSpan>();
+            foreach (var p in first)
             {
-                if (p.Id == self || p.Id == 0) continue;
-                var name = Friendly.TryGetValue(p.ProcessName, out var friendly) ? friendly : p.ProcessName;
-                long bytes = 0;
-                double cpuMs = 0;
-                try { p.Refresh(); bytes = p.PrivateMemorySize64; } catch (Exception e) when (e is Win32Exception or InvalidOperationException or NotSupportedException) { }
-                try { if (before.TryGetValue(p.Id, out var t0)) cpuMs = (p.TotalProcessorTime - t0).TotalMilliseconds; } catch (Exception e) when (e is Win32Exception or InvalidOperationException or NotSupportedException) { }
-                var g = groups.TryGetValue(name, out var cur) ? cur : (0, 0L, 0d);
-                groups[name] = (g.Item1 + 1, g.Item2 + bytes, g.Item3 + cpuMs);
+                try { before[p.Id] = p.TotalProcessorTime; }
+                catch (Exception e) when (e is Win32Exception or InvalidOperationException or NotSupportedException) { }
             }
-            finally { p.Dispose(); }
+            var clock = Stopwatch.StartNew();
+            Thread.Sleep(sampleMs);
+            var elapsedMs = clock.Elapsed.TotalMilliseconds * Environment.ProcessorCount;
+
+            // Processor time is asked of the same process objects as before the pause. Each one kept its handle,
+            // so a process id that Windows gave to a new program in the meantime cannot be mistaken for the old one.
+            var used = new Dictionary<int, (string Name, double CpuMs)>();
+            foreach (var p in first)
+            {
+                try { if (before.TryGetValue(p.Id, out var t0)) used[p.Id] = (p.ProcessName, (p.TotalProcessorTime - t0).TotalMilliseconds); }
+                catch (Exception e) when (e is Win32Exception or InvalidOperationException or NotSupportedException) { }
+            }
+
+            // Memory is read from one new list of all processes, taken after the pause. Refreshing each process object
+            // instead makes Windows build that whole list once per process: seconds on a PC with a few hundred of them.
+            second = Process.GetProcesses();
+            var readings = new List<ProcessReading>(second.Length);
+            foreach (var p in second)
+            {
+                try
+                {
+                    if (p.Id == self || p.Id == 0) continue;
+                    var name = p.ProcessName;
+                    var cpuMs = used.TryGetValue(p.Id, out var u) && u.Name == name ? u.CpuMs : 0;
+                    readings.Add(new ProcessReading(name, p.PrivateMemorySize64, cpuMs));
+                }
+                catch (Exception e) when (e is Win32Exception or InvalidOperationException or NotSupportedException) { }
+            }
+            return new ProcessFacts(second.Length, Group(readings, elapsedMs));
         }
-        var list = groups.Select(g => new ProcessGroup(g.Key, g.Value.Count, g.Value.Bytes, Math.Round(100 * g.Value.CpuMs / elapsedMs, 1)))
+        finally
+        {
+            foreach (var p in first) p.Dispose();
+            foreach (var p in second) p.Dispose();
+        }
+    }
+
+    /// <summary>Adds the processes of one program together, under the name people know it by. Largest memory user first.</summary>
+    /// <param name="processorMs">The length of the pause times the number of processors: what 100% would have been.</param>
+    public static List<ProcessGroup> Group(IEnumerable<ProcessReading> readings, double processorMs)
+    {
+        var groups = new Dictionary<string, (int Count, long Bytes, double CpuMs)>(StringComparer.OrdinalIgnoreCase);
+        foreach (var r in readings)
+        {
+            var name = Friendly.TryGetValue(r.ProcessName, out var friendly) ? friendly : r.ProcessName;
+            var g = groups.TryGetValue(name, out var cur) ? cur : (0, 0L, 0d);
+            groups[name] = (g.Item1 + 1, g.Item2 + r.PrivateBytes, g.Item3 + Math.Max(0, r.CpuMs));
+        }
+        return groups.Select(g => new ProcessGroup(g.Key, g.Value.Count, g.Value.Bytes, Math.Round(100 * g.Value.CpuMs / Math.Max(1, processorMs), 1)))
             .OrderByDescending(g => g.PrivateBytes).ToList();
-        return new ProcessFacts(procs.Length, list);
     }
 
     public static MemoryFacts ProbeMemory()
