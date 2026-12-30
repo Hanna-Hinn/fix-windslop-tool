@@ -44,7 +44,7 @@ New here? [docs/USING.md](docs/USING.md) explains how to run it, how to read a r
 ## What it promises
 
 - **It only looks.** A scan changes nothing on the PC.
-- **Nothing leaves the PC.** Windslop's own code has no telemetry, no update check and no network calls. A scan result, a crash file or a feedback note is only shared if you share it. Feedback is text the app writes and shows you; you post it yourself.
+- **Nothing about your PC leaves it.** No telemetry. A scan result, a crash file or a feedback note is only shared if you share it. Feedback is text the app writes and shows you; you post it yourself. The app goes online for one thing only: to look for a new version of Windslop, when you click "Check for updates" or after you switched automatic checks on. The [terms of use](TERMS.md) say exactly what that request holds.
 - **It does not guess.** When something cannot be read, the result says "Not checked". Every result shows its evidence and how sure it is.
 - **It asks before it gets more rights.** The window runs as a standard user. "Scan as administrator" starts one small helper through the normal Windows permission prompt.
 
@@ -52,10 +52,26 @@ New here? [docs/USING.md](docs/USING.md) explains how to run it, how to read a r
 
 Releases are on the [Releases page](https://github.com/Hanna-Hinn/fix-windslop-tool/releases) once the first one is published.
 
-1. Download `Windslop-<version>-win-x64.zip` (most PCs) or `Windslop-<version>-win-arm64.zip` (ARM PCs, such as Snapdragon laptops).
-2. Unzip it anywhere and start `Windslop.exe`. Nothing is installed, and .NET does not have to be installed.
-3. The first start shows four short steps: what the app does, the [terms of use](TERMS.md) and [Code of Conduct](CODE_OF_CONDUCT.md) to accept, how to read a result, and what the PC needs. The first scan starts after that. Later starts go straight to the scan.
-4. To remove it, delete the folder. The app also keeps its settings, a small cache, any crash files and saved feedback notes in `%LOCALAPPDATA%\Windslop`.
+Each release has two kinds of download:
+
+| File | What it is |
+| --- | --- |
+| `Windslop-<version>-win-x64-setup.exe` | The setup program for most PCs. It installs the app, adds it to the Start menu, and lists it under "Installed apps" so it can be removed there. |
+| `Windslop-<version>-win-arm64-setup.exe` | The setup program for ARM PCs, such as Snapdragon laptops. |
+| `Windslop-<version>-win-x64.zip`, `...-win-arm64.zip` | The same app without installing. Unzip it anywhere and start `Windslop.exe`. |
+
+With the setup program:
+
+1. Download it and start it. It asks whether to install for all users (recommended; Windows asks for permission) or only for you. .NET does not have to be installed.
+2. Start Windslop from the Start menu.
+3. The first start shows four short steps: what the app does, the [terms of use](TERMS.md) and [Code of Conduct](CODE_OF_CONDUCT.md) to accept, how to read a result, and what the PC needs. The last step also asks whether Windslop may look for a new version when it starts; that is off unless you tick it. The first scan starts after that. Later starts go straight to the scan.
+4. To remove it, open Settings, Apps, Installed apps, and uninstall Windslop. With the zip, delete the folder instead. Either way the app's settings, a small cache, any crash files and saved feedback notes stay in `%LOCALAPPDATA%\Windslop` until you delete that folder.
+
+### Updates
+
+"Check for updates" at the bottom of the window asks GitHub for the newest release of Windslop. When there is one, "Install it" downloads the setup program from that release, compares it with the checksum published there, and starts it. The app closes and starts again when the update is installed. A copy from the zip does not replace itself: it shows the download page.
+
+Nothing is looked up unless you click, or ticked "Look for a new version each time Windslop starts" (in the Guide, at most once a day). The request names the Windslop version and nothing about your PC.
 
 Needs Windows 10 or 11 with the WebView2 Runtime, which Windows 11 includes. When it is missing, the app says so and offers a button that opens Microsoft's download page; `Windslop.Cli.exe --setup` lists what a PC has and lacks. So far it has only been run on Windows 11 on x64. Windows 10 and the ARM download are built but untested: reports are welcome.
 
@@ -106,16 +122,21 @@ A caution never changes a finding or its severity, and an unknown fact adds noth
 
 ```
 src/Windslop.Core   the scanner: probes collect facts, check functions turn facts into results
-                    also the feedback note (Feedback.cs), the setup check (Setup.cs) and the terms (Support.cs)
+                    also the feedback note (Feedback.cs), the setup check (Setup.cs), the terms (Support.cs)
+                    and the update check (Updates.cs), the only code that goes online
 src/Windslop.Cli    command-line scan that prints or saves the result as JSON; also --setup, --terms, --feedback
 src/Windslop.App    the Windows app: a WPF window that shows the UI in WebView2
   wwwroot/          the UI: plain HTML, CSS and JavaScript, no build step
-                    app.js (results), guide.js (welcome steps), feedback.js (feedback widget), dom.js (shared helpers)
+                    app.js (results), guide.js (welcome steps), feedback.js (feedback widget),
+                    updates.js (looking for a new version), dom.js (shared helpers)
 tests/              unit tests for the check logic, the feedback note, the terms and the setup check
 docs/USING.md       how to run Windslop and how to behave with what it finds
 TERMS.md            the terms of use the app asks a person to accept before the first scan
 AGENTS.md           the guide an AI assistant follows when it runs Windslop for a person
 scripts/setup.ps1   checks for the .NET SDK and WebView2 and offers to install what is missing, then builds and runs
+scripts/package.ps1 builds what people download: the setup program, the zip and the checksums
+scripts/make-icon.ps1  draws the app icon (src/Windslop.App/app.ico)
+installer/          the script of the setup program (Inno Setup)
 ```
 
 How the pieces talk:
@@ -210,7 +231,11 @@ Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT
 
 ## Releases
 
-Maintainers: set `<Version>` in `Directory.Build.props`, update `CHANGELOG.md`, merge to `main`, then push a tag such as `v0.1.0`. The release workflow tests, builds both downloads, attaches checksums and a provenance attestation, and creates a draft release to review and publish by hand.
+Maintainers: set `<Version>` in `Directory.Build.props`, update `CHANGELOG.md`, merge to `main`, then push a tag such as `v0.2.0`. The release workflow tests, runs `scripts/package.ps1` to build the setup programs and zips for x64 and ARM64, attaches checksums and a provenance attestation, and creates a draft release to review and publish by hand.
+
+Installed copies find a release through "Check for updates" only once it is published: a draft or a pre-release is never offered. The app looks for the files `Windslop-<version>-win-<arch>-setup.exe` and `SHA256SUMS.txt` in the release, so do not rename or remove them.
+
+To build the same files on your own PC: `powershell -ExecutionPolicy Bypass -File scripts\package.ps1 -GetInnoSetup`. They land in `dist`.
 
 The branch rules for `main` are kept in [.github/rulesets/main.json](.github/rulesets/main.json).
 

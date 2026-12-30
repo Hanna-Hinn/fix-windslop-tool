@@ -83,6 +83,7 @@ public static class Project
         ["conduct"] = Url + "/blob/main/CODE_OF_CONDUCT.md",
         ["guide"] = Url + "/blob/main/docs/USING.md",
         ["issues"] = Url + "/issues",
+        ["releases"] = Url + "/releases/latest",
         ["webview2"] = "https://developer.microsoft.com/microsoft-edge/webview2/",
     };
 }
@@ -108,13 +109,14 @@ public static class Docs
 /// </summary>
 public static class Terms
 {
-    public const string Version = "1";
+    public const string Version = "2";
 
     /// <summary>The few sentences shown where the whole text does not fit, such as a command window.</summary>
     public static readonly IReadOnlyList<string> Short =
     [
         "The scan only reads. It changes nothing on this PC.",
-        "Nothing is sent anywhere. Feedback is text that you read and then post or e-mail yourself.",
+        "Nothing about this PC is sent anywhere. Feedback is text that you read and then post or e-mail yourself.",
+        "The app window goes online for one thing: to look for a new version of Windslop on GitHub, when you ask it to or after you switched that on.",
         "This is early software. A result can be wrong, and its advice is information, not professional service: you decide what to do with it.",
         "It comes with no warranty (MIT License).",
         "Run it only on a PC that is yours or that you are allowed to examine, and follow the Code of Conduct when you take part in the project.",
@@ -122,7 +124,7 @@ public static class Terms
 }
 
 /// <summary>The little the app remembers between runs. It stays on this PC.</summary>
-public sealed record Settings(string? TermsVersion = null, DateTime? TermsAcceptedAt = null)
+public sealed record Settings(string? TermsVersion = null, DateTime? TermsAcceptedAt = null, bool? AutoUpdateCheck = null, DateTime? LastUpdateCheck = null)
 {
     public bool TermsAccepted => TermsVersion == Terms.Version;
 }
@@ -154,6 +156,21 @@ public static class SettingsFile
     public static Settings AcceptTerms(string path, DateTime now)
     {
         var settings = Load(path) with { TermsVersion = Terms.Version, TermsAcceptedAt = now };
+        Save(path, settings);
+        return settings;
+    }
+
+    /// <summary>The person's answer to "look for a new version when Windslop starts". Until they answer, nothing is checked.</summary>
+    public static Settings SetAutoUpdate(string path, bool on)
+    {
+        var settings = Load(path) with { AutoUpdateCheck = on };
+        Save(path, settings);
+        return settings;
+    }
+
+    public static Settings UpdateChecked(string path, DateTime now)
+    {
+        var settings = Load(path) with { LastUpdateCheck = now };
         Save(path, settings);
         return settings;
     }

@@ -46,6 +46,10 @@ The last line is only needed when you change the user interface, and needs Node.
 
 `scripts/setup.ps1` checks for the .NET SDK and the WebView2 Runtime and offers to install what is missing.
 
+`scripts/package.ps1 -GetInnoSetup` builds what people download (the setup program, the zip and the checksums) into `dist`. With `-GetInnoSetup` it fetches the Inno Setup compiler, a fixed version checked against a fixed checksum, into the `.tools` folder of the repository; nothing is installed on your PC. CI builds the setup program on every pull request, installs it, updates it over itself and removes it again, and keeps the file with the run for a week.
+
+`scripts/make-icon.ps1` draws the app icon. Run it after changing the drawing and commit the new `app.ico`.
+
 `dotnet format Windslop.sln` fixes formatting for you.
 
 ## Rules for the code
@@ -59,7 +63,7 @@ These are the rules every change is reviewed against.
 5. **Say how sure you are.** Every result carries its evidence and a confidence line. Do not state a cause the evidence does not show.
 6. **Advice must be safe in context.** If following a check's advice could be unsafe because of what another check found, add a rule to `CrossChecks.cs` and a test for it. This applies to anything that touches startup, firmware, encryption or drivers.
 7. **Text from the PC is text.** Names of services, programs, drivers and devices are shown with `textContent`, never as HTML.
-8. **Nothing leaves the PC.** No network calls, no telemetry, no update check. Feedback is text built on the PC, shown in full, and posted or e-mailed by the person. The app may open a page in the person's browser, only after a click, and only an address from `Project.Links`; and a new message in the person's mail program, only to `Project.FeedbackEmail`.
+8. **Nothing about the PC leaves it.** No telemetry, and no network calls except one: the update check in `Updates.cs`. Only the app window makes it, only after a click or after the person switched it on, and it sends nothing from a scan and nothing about the PC. The command-line scan and the elevated helper never go online. Any other network call needs an issue and an agreed design first. Feedback is text built on the PC, shown in full, and posted or e-mailed by the person. The app may open a page in the person's browser, only after a click, and only an address from `Project.Links`; and a new message in the person's mail program, only to `Project.FeedbackEmail`.
 9. **Feedback notes are cleaned.** Anything from the PC that goes into a note passes through `Redact.Text`, and prose goes through `Feedback.Prose` so it cannot notify strangers or break the layout. New fields in a note need a test.
 10. **Terms that change get a new version.** When `TERMS.md` changes in a way that matters to the person, raise `Terms.Version` and the "Version" line in the file together; the app then asks again.
 11. **Plain language.** A result has to make sense to someone who does not know what a driver is. Details for experts go in the raw readings ("Geek details").

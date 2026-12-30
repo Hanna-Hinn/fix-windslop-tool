@@ -9,6 +9,7 @@ Windslop is released under the MIT License (see `LICENSE`). The app ships with, 
 | .NET runtime and WPF (Microsoft, .NET Foundation) | Runs the app; included in the self-contained download | MIT |
 | System.Management, System.Diagnostics.EventLog, System.CodeDom (NuGet) | Reading Windows management data and event logs | MIT |
 | Microsoft.Web.WebView2 (NuGet) | Shows the user interface | BSD-style licence, below |
+| Inno Setup (Jordan Russell, Martijn Laan) | The setup program (`Windslop-<version>-win-<arch>-setup.exe`) and the uninstaller it leaves in the app folder are made with it and contain its code. It is not in the zip download. | Inno Setup License, below |
 
 The Microsoft Edge WebView2 Runtime itself is not part of this project or its downloads. It is installed with Windows 11, or by Microsoft's own installer on Windows 10, under Microsoft's terms.
 
@@ -51,6 +52,45 @@ SOFTWARE.
 ```
 
 The .NET runtime carries its own list of third-party notices: https://github.com/dotnet/runtime/blob/main/THIRD-PARTY-NOTICES.TXT
+
+### Inno Setup
+
+https://jrsoftware.org/isinfo.php
+
+```
+Inno Setup License
+==================
+
+Except where otherwise noted, all of the documentation and software included in the Inno
+Setup package is copyrighted by Jordan Russell.
+
+Copyright (C) 1997-2026 Jordan Russell. All rights reserved.
+Portions Copyright (C) 2000-2026 Martijn Laan. All rights reserved.
+
+This software is provided "as-is," without any express or implied warranty. In no event shall
+the author be held liable for any damages arising from the use of this software.
+
+Permission is granted to anyone to use this software for any purpose, including commercial
+applications, and to alter and redistribute it, provided that the following conditions are met:
+
+1. All redistributions of source code files must retain all copyright notices that are currently
+   in place, and this list of conditions without modification.
+
+2. All redistributions in binary form must retain all occurrences of the above copyright notice
+   and web site addresses that are currently in place (for example, in the About boxes).
+
+3. The origin of this software must not be misrepresented; you must not claim that you wrote
+   the original software. If you use this software to distribute a product, an acknowledgment
+   in the product documentation would be appreciated but is not required.
+
+4. Modified versions in source or binary form must be plainly marked as such, and must not
+   be misrepresented as being the original software.
+
+
+Jordan Russell
+jr-2020 AT jrsoftware.org
+https://jrsoftware.org/
+```
 
 ### Microsoft.Web.WebView2
 

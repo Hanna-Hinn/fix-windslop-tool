@@ -94,3 +94,67 @@ jobs:
           if ($text -match [regex]::Escape($env:COMPUTERNAME)) { throw 'The feedback note still names this computer.' }
           if ($text -match [regex]::Escape($env:USERNAME)) { throw 'The feedback note still names this user.' }
           Get-Content $note -TotalCount 25
+
+  # The setup program people download: built here the same way as for a release, then installed, run, updated over
+  # itself and removed on this runner. The file is kept with the run for a week so a pull request can be tried out.
+  installer:
+    name: Installer
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build the downloads
+        shell: pwsh
+        run: ./scripts/package.ps1 -Runtime win-x64 -GetInnoSetup
+
+      - name: Install, run, update, uninstall
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem dist/*-setup.exe).FullName
+          $app = Join-Path $env:ProgramFiles 'Windslop'
+          $entry = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{0485C70A-F5CD-49B6-8709-8859D128AB3B}_is1'
+          $shortcut = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\Windslop.lnk'
+          function Invoke-Setup($file, $arguments) {
+            $run = Start-Process $file -ArgumentList $arguments -PassThru
+            if (-not $run.WaitForExit(300000)) { $run.Kill(); throw "$file did not finish." }
+            if ($run.ExitCode -ne 0) { throw "$file exited with code $($run.ExitCode)." }
+          }
+
+          # For all users: the app goes to Program Files, where only an administrator can change it.
+          Invoke-Setup $setup '/ALLUSERS /VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
+          foreach ($file in 'Windslop.exe', 'Windslop.Cli.exe', 'unins000.exe', 'wwwroot\updates.js', 'TERMS.md') {
+            if (-not (Test-Path (Join-Path $app $file))) { throw "$file was not installed." }
+          }
+          if (-not (Test-Path $shortcut)) { throw 'The Start menu shortcut is missing.' }
+          $installed = Get-ItemProperty $entry
+          "Installed: $($installed.DisplayName) $($installed.DisplayVersion) in $($installed.InstallLocation)"
+
+          & (Join-Path $app 'Windslop.Cli.exe') --setup
+          if ($LASTEXITCODE -ne 0) { throw "The installed scan helper exited with code $LASTEXITCODE." }
+
+          # An update is the same setup program run over the installed copy. It must not make a second copy.
+          Invoke-Setup $setup '/SILENT /NORESTART'
+          if ((Get-ItemProperty $entry).InstallLocation.TrimEnd('\') -ne $app) { throw 'The update went to another folder.' }
+
+          Invoke-Setup (Join-Path $app 'unins000.exe') '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
+          Start-Sleep -Seconds 3
+          if (Test-Path (Join-Path $app 'Windslop.exe')) { throw 'Uninstalling left the app behind.' }
+          if (Test-Path $entry) { throw 'Uninstalling left its entry in the list of installed apps.' }
+          if (Test-Path $shortcut) { throw 'Uninstalling left the Start menu shortcut.' }
+          'Installed, ran, updated and uninstalled.'
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windslop-setup-x64
+          path: |
+            dist/*-setup.exe
+            dist/SHA256SUMS.txt
+          retention-days: 7
+          if-no-files-found: error

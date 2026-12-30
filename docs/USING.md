@@ -14,7 +14,7 @@ It is not there yet, on purpose. A fix is only as safe as the diagnosis behind i
 
 - You need Windows 10 or 11.
 - The app window needs Microsoft's WebView2 Runtime. Windows 11 includes it. On Windows 10 the app shows a button that opens Microsoft's download page when it is missing.
-- Nothing else is installed. Unzip the download anywhere and start `Windslop.exe`.
+- Install it with the setup program (`Windslop-<version>-win-x64-setup.exe`, or `-arm64-` for ARM PCs) and start it from the Start menu. Or take the zip instead: unzip it anywhere and start `Windslop.exe`. Either way .NET does not have to be installed.
 - Use it on a PC that is yours, or that its owner has allowed you to examine.
 
 To see what a PC has and lacks without starting the window:
@@ -30,7 +30,7 @@ The first time, Windslop shows four short steps before it scans anything:
 1. **Welcome.** What it does and what it promises.
 2. **Terms.** The [terms of use](../TERMS.md) and the [Code of Conduct](../CODE_OF_CONDUCT.md). The scan waits until you accept them. If you do not, close the window: nothing has been read.
 3. **Reading results.** What the four result words mean.
-4. **Ready.** What Windslop needs on this PC, and what to do about anything that is missing. Then the first scan.
+4. **Ready.** What Windslop needs on this PC, and what to do about anything that is missing. It also asks whether Windslop may look for a new version each time it starts. That is off unless you tick it. Then the first scan.
 
 After that, the app starts straight into a scan. The **Guide** button shows the steps again at any time. If the terms change, the app asks once more.
 
@@ -120,6 +120,19 @@ You can let an AI assistant run Windslop and explain the results. The assistant 
 
 You stay responsible for what it does on your PC. If an assistant skips one of these steps, stop it.
 
+## Updates
+
+Windslop does not look for new versions on its own unless you allow it.
+
+- **"Check for updates"**, at the bottom of the window, asks GitHub for the newest release once, when you click it.
+- **Automatic checks** are a tick in the last step of the Guide: "Look for a new version each time Windslop starts". Then the app looks at the start, at most once a day. Untick it there to stop.
+- **What the request holds:** the Windslop version you have. Like any web request it shows GitHub your internet address. Nothing from a scan and nothing else about your PC is sent.
+- **Installing** is a separate click on "Install it". The app downloads the setup program from the project's release, compares it with the checksum published there, and starts it. Windows may ask for permission. The app closes and starts again when the update is installed. If the download does not match, it is deleted and nothing is installed.
+- **From the zip**, or built from source, the app tells you a new version exists and opens the download page. It does not replace itself.
+- **The command line** (`Windslop.Cli.exe`) never goes online.
+
 ## Removing it
 
-Delete the folder you unzipped. Then delete `%LOCALAPPDATA%\Windslop`, which holds your settings, any crash files, saved feedback notes and the window's cache.
+Installed with the setup program: open Settings, Apps, Installed apps, and uninstall Windslop. From the zip: delete the folder you unzipped.
+
+Then delete `%LOCALAPPDATA%\Windslop`, which holds your settings, any crash files, saved feedback notes, a downloaded update and the window's cache.

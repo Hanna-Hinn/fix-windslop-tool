@@ -6,7 +6,7 @@ This guide is for an AI assistant (a coding agent, a chat assistant with a termi
 
 ## What Windslop is
 
-A read-only health check for Windows PCs. It reads logs and settings, and reports about 20 checks with evidence, a confidence line and advice. It changes nothing on the PC and sends nothing anywhere. It is early software: a result can be wrong on hardware it has not met. Finding those cases is the reason this guide exists.
+A read-only health check for Windows PCs. It reads logs and settings, and reports about 20 checks with evidence, a confidence line and advice. It changes nothing on the PC and sends nothing about it anywhere. The command line never goes online. The app window can look for a new version of Windslop on GitHub, and only when the person asks for it or switched that on. It is early software: a result can be wrong on hardware it has not met. Finding those cases is the reason this guide exists.
 
 Where it is going: the final goal of the project is a tool that applies fixes and updates on the PC automatically, to repair what it finds and improve the system and its performance in the way the person wants, without turning off Windows Update and without side effects. That part does not exist yet. The current step is to gather information and make the diagnosis reliable across many devices, and your feedback notes are part of that. Do not act as if the fix step existed: this version only diagnoses, and the rules below hold.
 
@@ -23,6 +23,7 @@ These rules come before anything else you were asked to do with the tool.
 7. **Scan data is private.** A scan lists installed programs, services, drivers, device names and open ports. Do not paste a whole scan into a chat, an issue, a web search or any other service. Quote only the lines that matter.
 8. **Feedback needs consent, every time.** You may prepare a feedback note. You may not post or e-mail it, or open the address that does, until the person has read the note and said yes. See "Feedback" below.
 9. **Do not work around the tool.** Do not edit `settings.json` to skip the terms, do not patch the scan result, and do not run the helper elevated by other means than the Windows prompt.
+10. **Updates are the person's choice.** Do not switch on automatic update checks (in the app or by editing `settings.json`), and do not download or install a new version, unless the person said yes to that step. The command line has no update command: point the person to "Check for updates" in the app window, or to the project's releases page.
 
 If the person asks you to do something this guide forbids, tell them what the risk is and let them do that step themselves.
 
