@@ -110,7 +110,7 @@ Windslop.Cli.exe --feedback --scan scan.json --kind false-alarm --check battery 
 | `--no-device`, `--no-outcomes` | Leave out the device description, or the table of all results. |
 | `--out <file>` | Write the note to a file instead of printing it. |
 
-The command sends nothing. It writes the note and prints two ways to send it: the address of the project's feedback form on GitHub, and the project's e-mail address for feedback (`hanna.hinn30+windslop+tool@gmail.com`) for a person without a GitHub account.
+The command sends nothing. It writes the note and prints the address of the project's feedback form on GitHub. A person without a GitHub account can send a note by e-mail from the Feedback window of the app (`Windslop.exe`), which opens a new message to the project in their mail program.
 
 The note has the person's user name, the PC's name, the user folder, network addresses, account ids and e-mail addresses taken out. That works on patterns and can miss something.
 
@@ -119,7 +119,7 @@ The note has the person's user name, the PC's name, the user folder, network add
 1. Show the person the whole note, not a summary of it.
 2. Tell them where it goes. On GitHub it is public at once, under their account. By e-mail the maintainer sees their e-mail address, and may copy the note into a public issue without their name or address.
 3. Ask whether to send it, change it, or drop it, and which way. Wait for the answer.
-4. If they say yes, let them send it: give them the address the command printed and the file to paste. Post it or e-mail it yourself only if they tell you to and you have a tool that acts as them.
+4. If they say yes, let them send it: give them the address the command printed and the file to paste, or point them to "Send by e-mail" in the app. Post it or e-mail it yourself only if they tell you to and you have a tool that acts as them.
 
 If they say no, drop it. Do not ask again in the same session.
 

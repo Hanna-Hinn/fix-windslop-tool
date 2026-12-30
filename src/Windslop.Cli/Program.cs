@@ -28,8 +28,7 @@ const string Usage = """
         --no-device  --no-outcomes        leave out the device description, or the table of all results
         --agent <name>                    the note was written by an AI assistant with this name
         --out <file>                      write the note to a file instead of printing it
-        --json                            print the note, its title, the address of the feedback form and
-                                          the e-mail address for feedback as JSON
+        --json                            print the note, its title and the address of the feedback form as JSON
 
     AI assistants
       Windslop.Cli --agent-guide          how to run Windslop for a person, and how to offer feedback
@@ -178,7 +177,7 @@ int BuildFeedback()
     var report = Feedback.Build(scan, request, Identity.Current(), AppVersion.Current, Environment.OSVersion.VersionString);
     var (url, hasNote) = Feedback.IssueUrl(report);
     var output = flags.Contains("--json")
-        ? JsonSerializer.Serialize(new { report.Title, report.Markdown, Url = url, HasNote = hasNote, Email = Project.FeedbackEmail }, Scanner.Json)
+        ? JsonSerializer.Serialize(new { report.Title, report.Markdown, Url = url, HasNote = hasNote }, Scanner.Json)
         : report.Markdown;
     try
     {
@@ -197,9 +196,7 @@ int BuildFeedback()
         ? "To post it, open this address. The form is filled in; check it and press Submit:"
         : "To post it, open this address and paste the note into the \"Report\" box:");
     Console.Error.WriteLine(url);
-    Console.Error.WriteLine("No GitHub account? Send the note by e-mail instead. The maintainer then sees your e-mail address, and may copy");
-    Console.Error.WriteLine("the note into a public issue without your name or address:");
-    Console.Error.WriteLine(Project.FeedbackEmail);
+    Console.Error.WriteLine("No GitHub account? The Feedback window of the app (Windslop.exe) can send a note by e-mail instead.");
     if (request.Agent != null) Console.Error.WriteLine("AI assistants: show the person the whole note and wait for a yes before anything is posted.");
     return Done;
 }

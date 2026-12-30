@@ -26,8 +26,7 @@ public sealed record AppState(
     DateTime? TermsAcceptedAt,
     bool Ready,
     IReadOnlyList<SetupItem> Setup,
-    IReadOnlyList<FeedbackKind> Kinds,
-    string FeedbackEmail);
+    IReadOnlyList<FeedbackKind> Kinds);
 
 /// <summary>Looks at what Windslop needs before the first scan. Like the scan, it only reads.</summary>
 public static class Setup
@@ -120,6 +119,6 @@ public static class Setup
     public static AppState State(SetupFacts facts, Settings settings, bool forWindow)
     {
         var items = Check(facts);
-        return new AppState(AppVersion.Current, Terms.Version, settings.TermsAccepted, settings.TermsAccepted ? settings.TermsAcceptedAt : null, Ready(items, forWindow), items, Feedback.Kinds, Project.FeedbackEmail);
+        return new AppState(AppVersion.Current, Terms.Version, settings.TermsAccepted, settings.TermsAccepted ? settings.TermsAcceptedAt : null, Ready(items, forWindow), items, Feedback.Kinds);
     }
 }

@@ -69,7 +69,10 @@ public static class Project
 {
     public const string Url = "https://github.com/Hanna-Hinn/fix-windslop-tool";
 
-    /// <summary>Where a feedback note goes by e-mail, for people without a GitHub account. The app only ever opens a new message to it.</summary>
+    /// <summary>
+    /// Where a feedback note goes by e-mail, for people without a GitHub account. The app only ever opens a new message
+    /// to it, and never prints it: not in the window, the command line, the note or the documents.
+    /// </summary>
     public const string FeedbackEmail = "hanna.hinn30+windslop+tool@gmail.com";
 
     /// <summary>Pages the app may open in the person's own browser, by name. The page never supplies an address itself.</summary>

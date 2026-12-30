@@ -86,7 +86,7 @@ Windslop has met few PCs. When a result is wrong on yours, a note about it is ho
 3. Choose what goes into the note. The device description and the table of results are on by default; the raw readings of the check are off.
 4. Read the note on the right. That text, and nothing else, is what you would post.
 5. **Post on GitHub** copies the note and opens the project's feedback form in your browser. Paste it into "Report" and submit. You need a free GitHub account.
-6. No GitHub account? **Send by e-mail** copies the note and opens a new message to `hanna.hinn30+windslop+tool@gmail.com` in your mail program. Paste the note, read it once more and send. If no mail program opens, paste it into a new message from the mail you normally use.
+6. No GitHub account? **Send by e-mail** copies the note and opens a new message to the project in your mail program. Paste the note, read it once more and send. This needs a mail program set up on the PC.
 7. **Copy the note** and **Save as a file** are there if you would rather send it another way, or not at all.
 
 Things to know:

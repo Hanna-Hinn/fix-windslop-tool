@@ -266,7 +266,7 @@ public class FeedbackTests
         var (url, hasNote) = Feedback.MailUrl(report);
 
         Assert.False(hasNote);
-        Assert.StartsWith("mailto:hanna.hinn30%2Bwindslop%2Btool@gmail.com?subject=%5BWindslop%5D%20", url);
+        Assert.StartsWith(Feedback.MailTo + "?subject=%5BWindslop%5D%20", url);
         Assert.EndsWith("&body=" + Uri.EscapeDataString(Feedback.MailPlaceholder), url);
         Assert.True(url.Length <= Feedback.MaxUrlLength);
     }
@@ -298,6 +298,26 @@ public class FeedbackTests
         Assert.Equal(2, query.Length);
         Assert.StartsWith("subject=", query[0]);
         Assert.StartsWith("body=", query[1]);
+    }
+
+    [Fact]
+    public void The_feedback_address_is_written_down_in_one_place_only()
+    {
+        // The mail program fills it in. It is not printed in the window, by the command line, in a note or in a document.
+        var local = Project.FeedbackEmail.Split('@', '+')[0];
+        string[] folders = ["src", "docs", "scripts", ".github", ".claude", "tests"];
+        string[] kinds = [".cs", ".js", ".html", ".css", ".md", ".ps1", ".yml", ".xaml", ".json"];
+        var files = Directory.GetFiles(Repo.Root, "*.md")
+            .Concat(folders.SelectMany(f => Directory.EnumerateFiles(Path.Combine(Repo.Root, f), "*", SearchOption.AllDirectories)))
+            .Where(f => kinds.Contains(Path.GetExtension(f)))
+            .Where(f => !f.Split(Path.DirectorySeparatorChar).Any(part => part is "bin" or "obj"));
+
+        var found = files.Where(f => File.ReadAllText(f).Contains(local, StringComparison.OrdinalIgnoreCase)).Select(f => Path.GetFileName(f)).ToList();
+
+        Assert.Equal(["Support.cs"], found);
+        var report = Sample.Report(new FeedbackRequest("false-alarm", "battery", Note));
+        Assert.DoesNotContain(local, report.Markdown, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(local, report.Title, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -503,7 +523,6 @@ public class SetupTests
         Assert.True(accepted.TermsAccepted);
         Assert.True(accepted.Ready);
         Assert.Equal(Feedback.Kinds, accepted.Kinds);
-        Assert.Equal(Project.FeedbackEmail, accepted.FeedbackEmail);
         Assert.Matches(@"^\d+\.\d+\.\d+", accepted.Version);
     }
 }

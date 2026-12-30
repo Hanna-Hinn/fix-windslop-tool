@@ -258,9 +258,8 @@ public partial class MainWindow : Window
                 var (mail, mailHasNote) = Feedback.MailUrl(report);
                 var mailCopied = Copy(report.Markdown);
                 var mailOpened = Open(mail);
-                // "manual": no mail program answered, so the person sends the copied note from the mail they normally use.
-                Reply(mailOpened && (mailCopied || mailHasNote),
-                    !mailOpened ? (mailCopied ? "manual" : "browser") : mailHasNote ? "filled" : mailCopied ? "paste" : "clipboard", report);
+                // "manual": no mail program answered. The address is not shown, so the page points to the other ways.
+                Reply(mailOpened && (mailCopied || mailHasNote), !mailOpened ? "manual" : mailHasNote ? "filled" : mailCopied ? "paste" : "clipboard", report);
                 break;
         }
     }

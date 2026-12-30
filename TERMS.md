@@ -34,7 +34,7 @@ Delete the folder to remove all of it. Deleting `settings.json` withdraws your a
 Feedback is how Windslop gets better on PCs it has not met. It is always your choice.
 
 - **You send it, not the app.** Windslop builds a note as text and shows it to you. Nothing leaves the PC until you post or e-mail that text yourself.
-- **Two ways to send it.** Post it on the project's issue tracker on GitHub, where anyone can read it at once. Or, without a GitHub account, send it by e-mail to `hanna.hinn30+windslop+tool@gmail.com`.
+- **Two ways to send it.** Post it on the project's issue tracker on GitHub, where anyone can read it at once. Or, without a GitHub account, send it by e-mail: the app opens a new message to the project in your mail program.
 - **By e-mail, the maintainer sees your e-mail address.** It is used to answer you and for nothing else. The maintainer may copy the note into a public issue so the fix can be followed, without your name or address. Treat a note as public either way.
 - **What a note holds.** Your own words, the Windslop version, and, if you leave them ticked: the PC's maker and model, processor, memory, graphics cards, Windows and firmware versions, the result of every check, and how each part of the scan went. Raw readings of one check are added only if you tick them.
 - **What is taken out.** Windslop removes your user name, the PC's name, your user folder, network addresses, account ids and e-mail addresses. This works on patterns and can miss something. Read the note before you send it.

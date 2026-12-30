@@ -18,19 +18,18 @@ const POSTED = {
   browser: 'The browser could not be opened. Copy the note and post it on the project\'s issue page.',
 };
 
-/** What to say after "Send by e-mail". The address is always shown, for people who read their mail in a browser. */
-const mailed = (code, email) => ({
-  paste: `Your mail program is opening a new message. The note is on the clipboard: click into the message, press Ctrl+V, read it once more, then send. If nothing opened, send the note to ${email} from the mail you normally use.`,
-  filled: `Your mail program is opening a new message with the note filled in. Read it once more, then send. If nothing opened, copy the note and send it to ${email}.`,
-  clipboard: `Your mail program is opening a new message, but the note could not be copied. Select the text here, press Ctrl+C, and paste it into the message.`,
-  manual: `No mail program opened. The note is on the clipboard: paste it into a new message to ${email} from the mail you normally use.`,
-}[code] ?? `No mail program opened, and the note could not be copied. Select the text here, press Ctrl+C, and send it to ${email}.`);
+// What to say after "Send by e-mail". The address is not shown here: it is filled in by the mail program.
+const MAILED = {
+  paste: 'Your mail program is opening a new message to the project. The note is on the clipboard: click into the message, press Ctrl+V, read it once more, then send.',
+  filled: 'Your mail program is opening a new message to the project with the note filled in. Read it once more, then send.',
+  clipboard: 'Your mail program is opening a new message to the project, but the note could not be copied. Select the text here, press Ctrl+C, and paste it into the message.',
+  manual: 'No mail program opened. This button needs a mail program set up on this PC. Without one, use "Post on GitHub", or "Save as a file" and pass the note to someone who can send it.',
+};
 
 export function createFeedback({ send, getScan }) {
   const dialog = $('feedback');
   const form = { check: WHOLE_APP, kind: '', note: '', device: true, outcomes: true, raw: false, read: false };
   let kinds = [];
-  let email = '';
   let ready = false; // true while the note on screen matches the form
   let timer = 0;
 
@@ -131,19 +130,16 @@ export function createFeedback({ send, getScan }) {
         h('div', { class: 'foot-buttons' },
           h('button', { type: 'button', class: 'btn', id: 'fb-copy', disabled: true, onclick: () => act('copy'), text: 'Copy the note' }),
           h('button', { type: 'button', class: 'btn', id: 'fb-save', disabled: true, onclick: () => act('save'), text: 'Save as a file' }),
-          email ? h('button', { type: 'button', class: 'btn', id: 'fb-email', disabled: true, onclick: () => act('email'), text: 'Send by e-mail' }) : null,
+          h('button', { type: 'button', class: 'btn', id: 'fb-email', disabled: true, onclick: () => act('email'), text: 'Send by e-mail' }),
           h('button', { type: 'button', class: 'btn primary', id: 'fb-post', disabled: true, onclick: () => act('post'), text: 'Post on GitHub' })),
         h('ul', { class: 'muted fb-account' },
           h('li', { text: 'Post on GitHub: public at once, under your GitHub account. A free account is needed.' }),
-          email ? h('li', null, 'Send by e-mail: no account needed. It goes to ', h('span', { class: 'fb-address', text: email }),
-            '. The maintainer sees your e-mail address, and may copy the note into a public issue without your name or address.') : null)));
+          h('li', { text: 'Send by e-mail: no account needed, but a mail program on this PC. It opens a new message to the project. The maintainer sees your e-mail address, and may copy the note into a public issue without your name or address.' }))));
     if (kinds.length > 0) refresh();
   }
 
   return {
     setKinds(list) { kinds = list ?? []; },
-    /** The project's feedback address. Without one there is no "Send by e-mail" button. */
-    setEmail(address) { email = address ?? ''; },
     /** Opens the widget, about one check when its id is given. */
     open(checkId) {
       if (checkId !== undefined) Object.assign(form, { check: checkId ?? WHOLE_APP, raw: false });
@@ -162,7 +158,7 @@ export function createFeedback({ send, getScan }) {
         updateButtons();
         return;
       }
-      if (message.action === 'email') setStatus(mailed(message.message, email), message.ok ? 'ok' : 'bad');
+      if (message.action === 'email') setStatus(MAILED[message.message] ?? MAILED.manual, message.ok ? 'ok' : 'bad');
       else if (message.action === 'post') setStatus(POSTED[message.message] ?? POSTED.browser, message.ok ? 'ok' : 'bad');
       else if (DONE[message.action]) {
         const [good, bad] = DONE[message.action];
