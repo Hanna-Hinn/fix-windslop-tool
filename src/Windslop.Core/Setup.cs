@@ -26,7 +26,8 @@ public sealed record AppState(
     DateTime? TermsAcceptedAt,
     bool Ready,
     IReadOnlyList<SetupItem> Setup,
-    IReadOnlyList<FeedbackKind> Kinds);
+    IReadOnlyList<FeedbackKind> Kinds,
+    UpdateSettings? Updates = null);
 
 /// <summary>Looks at what Windslop needs before the first scan. Like the scan, it only reads.</summary>
 public static class Setup
@@ -88,7 +89,7 @@ public static class Setup
         items.Add(f.HelperPresent
             ? new SetupItem("helper", "Scan helper", "ok", "Windslop.Cli.exe is in the app folder. \"Scan as administrator\" starts it.")
             : new SetupItem("helper", "Scan helper", "limited", "Windslop.Cli.exe is missing from the app folder, so \"Scan as administrator\" is not available.",
-                "Unzip the whole download again, into one folder."));
+                "Run the setup program again, or unzip the whole download again into one folder."));
 
         var logs = (f.SystemLogReadable, f.ApplicationLogReadable) switch
         {

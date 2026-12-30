@@ -5,7 +5,7 @@ description: Run the Windslop read-only Windows health check for the person at t
 
 # Windslop
 
-Windslop is a read-only health check for Windows PCs. It changes nothing on the PC and sends nothing anywhere.
+Windslop is a read-only health check for Windows PCs. It changes nothing on the PC and sends nothing about it anywhere. The command line never goes online.
 
 Read the full guide before you run anything. It is `AGENTS.md` at the root of this repository, and the tool prints the same text:
 

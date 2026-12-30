@@ -14,11 +14,14 @@ namespace Windslop.App;
 /// The app window. It hosts the UI from wwwroot in WebView2 and answers its messages:
 ///   UI -> host: { type: "hello" } | { type: "acceptTerms" } | { type: "scan" } | { type: "scanAdmin" } | { type: "rendered" }
 ///             | { type: "feedback", action: "preview" | "copy" | "save" | "post" | "email", request } | { type: "open", link }
+///             | { type: "update", action: "check" | "install" | "auto", on }
 ///   host -> UI: { type: "state", state, terms, forced } | { type: "progress", label } | { type: "result", scan }
 ///             | { type: "cancelled" } | { type: "error", message } | { type: "feedback", action, ok, message, title, markdown }
-/// Scanning is read-only. The window itself never runs as administrator, and it sends nothing anywhere: a feedback
-/// note is text the person reads; "post" only opens the project's feedback form in their own browser, and "email" only
-/// opens a new message to the project in their own mail program.
+///             | { type: "update", status, version, canInstall, message, percent }
+/// Scanning is read-only. The window itself never runs as administrator, and it sends nothing about the PC anywhere:
+/// a feedback note is text the person reads; "post" only opens the project's feedback form in their own browser, and
+/// "email" only opens a new message to the project in their own mail program. The one thing the window does online is
+/// look for a new version of Windslop (see Updates), when the person asks or after they switched that on.
 /// </summary>
 public partial class MainWindow : Window
 {
@@ -26,9 +29,11 @@ public partial class MainWindow : Window
 
     readonly Options _options = Options.Parse(Environment.GetCommandLineArgs().Skip(1).ToArray());
     readonly string _settingsFile = SettingsFile.DefaultPath;
+    readonly UpdateClient _updates = new(AppVersion.Current);
     Settings _settings = new();
     string? _scanJson;
-    bool _busy;
+    Release? _newer;
+    bool _busy, _updating, _autoChecked;
 
     public MainWindow()
     {
@@ -94,7 +99,10 @@ public partial class MainWindow : Window
         {
             switch (Text(message, "type"))
             {
-                case "hello": await PostStateAsync(); break;
+                case "hello":
+                    await PostStateAsync();
+                    await CheckAtStartAsync();
+                    break;
                 case "acceptTerms":
                     _settings = SettingsFile.AcceptTerms(_settingsFile, DateTime.Now);
                     await PostStateAsync();
@@ -104,6 +112,7 @@ public partial class MainWindow : Window
                 case "rendered": await CaptureAsync(); break;
                 case "feedback": BuildFeedback(message); break;
                 case "open": OpenLink(Text(message, "link")); break;
+                case "update": await UpdateAsync(message); break;
             }
         }
         catch (Exception ex)
@@ -125,7 +134,93 @@ public partial class MainWindow : Window
         var facts = await Task.Run(() => Setup.Probe(AppContext.BaseDirectory));
         // This page is being drawn by WebView2, so its real version is known here whatever the installer recorded.
         facts = facts with { WebView2 = Web.CoreWebView2.Environment.BrowserVersionString };
-        Post(new { type = "state", state = Setup.State(facts, _settings, forWindow: true), terms = Docs.Terms, forced = _options.Onboarding });
+        var state = Setup.State(facts, _settings, forWindow: true) with { Updates = new UpdateSettings(_settings.AutoUpdateCheck, Updates.Installed(AppContext.BaseDirectory)) };
+        Post(new { type = "state", state, terms = Docs.Terms, forced = _options.Onboarding });
+    }
+
+    // ---------- updates: the only place where the window goes online ----------
+
+    void PostUpdate(string status, string? version = null, bool canInstall = false, string message = "", int? percent = null) =>
+        Post(new { type = "update", status, version, canInstall, message, percent });
+
+    async Task UpdateAsync(JsonElement message)
+    {
+        switch (Text(message, "action"))
+        {
+            case "check":
+                await CheckForUpdateAsync(quiet: false);
+                break;
+            case "auto":
+                var on = message.TryGetProperty("on", out var value) && value.ValueKind == JsonValueKind.True;
+                _settings = SettingsFile.SetAutoUpdate(_settingsFile, on);
+                await PostStateAsync();
+                if (on) await CheckForUpdateAsync(quiet: true);
+                break;
+            case "install":
+                await InstallUpdateAsync();
+                break;
+        }
+    }
+
+    /// <summary>At start, and only for a person who switched it on: one quiet look, at most once a day. Silence unless there is news.</summary>
+    async Task CheckAtStartAsync()
+    {
+        if (_autoChecked || _options.LoadFile != null || !_settings.TermsAccepted || !Updates.Due(_settings, DateTime.Now)) return;
+        _autoChecked = true;
+        await CheckForUpdateAsync(quiet: true);
+    }
+
+    async Task CheckForUpdateAsync(bool quiet)
+    {
+        if (_updating) return;
+        _updating = true;
+        try
+        {
+            if (!quiet) PostUpdate("checking");
+            var release = await _updates.LatestAsync();
+            _settings = SettingsFile.UpdateChecked(_settingsFile, DateTime.Now);
+            if (release == null || !Updates.IsNewer(release.Version, AppVersion.Current))
+            {
+                if (!quiet) PostUpdate(release == null ? "none" : "current");
+                return;
+            }
+            _newer = release;
+            // Only a copy that the setup program put here can be replaced by it. Any other copy is shown the download page.
+            var canInstall = Updates.Installed(AppContext.BaseDirectory) && Updates.Pick(release, RuntimeInformation.ProcessArchitecture) != null;
+            PostUpdate("available", release.Version, canInstall);
+        }
+        catch (UpdateException e)
+        {
+            if (!quiet) PostUpdate("failed", message: e.Message);
+        }
+        finally { _updating = false; }
+    }
+
+    /// <summary>
+    /// Downloads the setup program of the newer release, checks it against the checksum published with that release,
+    /// and starts it. The file is held open from the check to the start, so what was checked is what runs. Setup then
+    /// replaces the app's files, which is why this window closes; setup starts the app again when it is done.
+    /// </summary>
+    async Task InstallUpdateAsync()
+    {
+        if (_updating || _newer is not Release release) return;
+        _updating = true;
+        try
+        {
+            var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Windslop", "updates");
+            PostUpdate("downloading", release.Version, percent: 0);
+            var progress = new Progress<int>(percent => PostUpdate("downloading", release.Version, percent: percent));
+            var (file, checksum) = await _updates.DownloadAsync(release, RuntimeInformation.ProcessArchitecture, folder, progress);
+
+            using var held = Updates.OpenVerified(file, checksum) ?? throw new UpdateException("The downloaded file changed before it could be started. It was not run.");
+            using var setup = Process.Start(new ProcessStartInfo(file) { Arguments = "/SILENT /NORESTART /RELAUNCH=1", UseShellExecute = true });
+            PostUpdate("starting", release.Version);
+            await Task.Delay(1500);
+            Application.Current.Shutdown();
+        }
+        catch (UpdateException e) { PostUpdate("failed", release.Version, message: e.Message); }
+        catch (Exception e) when (e is Win32Exception or InvalidOperationException) { PostUpdate("failed", release.Version, message: "The setup program could not be started. Nothing was installed."); }
+        finally { _updating = false; }
     }
 
     /// <summary>No scan before the terms are accepted. The page asks first; this is the same rule on the side that scans.</summary>

@@ -8,6 +8,8 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>Windslop</AssemblyName>
     <RootNamespace>Windslop.App</RootNamespace>
+    <!-- Drawn by scripts\make-icon.ps1. A window without its own icon uses this one too. -->
+    <ApplicationIcon>app.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
