@@ -18,6 +18,19 @@ A tool to clear Windows slop, improve performance and extend the life of the mac
 | 1. Diagnose | Scan the PC, explain what was found, show the evidence, and learn from feedback across many devices. | Built, and being improved with every feedback note. |
 | 2. Fix | Apply the fixes and updates the person chooses, automatically, without disabling Windows Update or causing side effects. | Not started. It begins when the diagnosis is reliable enough to act on. |
 
+## What it looks like
+
+These pictures show the app's own screens with an invented PC ("Contoso Aero 15"). They are not a scan of a real machine.
+
+![The results of a scan: four tiles with the main readings, the list of checks, and one check opened with its evidence, how sure it is, and what to do next.](docs/images/results.png)
+
+| | |
+| --- | --- |
+| ![A check with a caution box: the advice to encrypt the drive comes with a warning, because another check found errors in the security chip.](docs/images/caution.png) | ![The first start: a welcome step that says what Windslop does, before the terms of use.](docs/images/welcome.png) |
+| **Advice that is safe in context.** When another check makes a piece of advice risky, the result says so before you act. | **First start.** Welcome steps and the terms of use come before the first scan. |
+| ![The feedback window: a short form on the left and the whole note on the right, with buttons to copy, save, e-mail or post it.](docs/images/feedback.png) | |
+| **Feedback.** The app writes the note and shows all of it. You decide whether to send it. | |
+
 ## Where it stands
 
 Step 1 is built: **observe and check**. The app scans the PC, lists what it found in plain language, draws graphs, and shows the raw evidence when "Geek details" is on.
