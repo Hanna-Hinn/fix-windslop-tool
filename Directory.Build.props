@@ -2,7 +2,7 @@
 
   <!-- Shared by every project. The release workflow refuses a tag that does not match <Version>. -->
   <PropertyGroup>
-    <Version>0.2.0</Version>
+    <Version>0.2.1</Version>
     <Product>Windslop</Product>
     <Company>Windslop contributors</Company>
     <Authors>Hanna-Hinn and contributors</Authors>
