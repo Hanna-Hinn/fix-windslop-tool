@@ -7,6 +7,12 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- The terms and the guide for AI assistants travel inside the program: the app shows them and the command line prints them. -->
+    <EmbeddedResource Include="..\..\TERMS.md" LogicalName="Windslop.TERMS.md" />
+    <EmbeddedResource Include="..\..\AGENTS.md" LogicalName="Windslop.AGENTS.md" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="System.Diagnostics.EventLog" Version="11.0.1" />
     <PackageReference Include="System.Management" Version="11.0.1" />
   </ItemGroup>

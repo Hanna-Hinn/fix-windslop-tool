@@ -50,7 +50,7 @@ jobs:
             $folder = "publish/Windslop-$env:VERSION-$rid"
             dotnet publish src/Windslop.App/Windslop.App.csproj -c Release -r $rid --self-contained true -o $folder
             if ($LASTEXITCODE -ne 0) { throw "Publishing $rid failed." }
-            foreach ($needed in 'Windslop.exe', 'Windslop.Cli.exe', 'wwwroot/index.html', 'LICENSE.txt', 'THIRD-PARTY-NOTICES.md') {
+            foreach ($needed in 'Windslop.exe', 'Windslop.Cli.exe', 'wwwroot/index.html', 'wwwroot/guide.js', 'wwwroot/feedback.js', 'LICENSE.txt', 'THIRD-PARTY-NOTICES.md', 'TERMS.md', 'CODE_OF_CONDUCT.md', 'USING.md', 'AGENTS.md') {
               if (-not (Test-Path "$folder/$needed")) { throw "$needed is missing from the $rid build." }
             }
             if (Test-Path "$folder/wwwroot/dev-scan.json") { throw 'A saved scan must never ship.' }
