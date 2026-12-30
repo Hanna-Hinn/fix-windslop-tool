@@ -4,6 +4,10 @@ Changes that matter to people using the app. The format follows [Keep a Changelo
 
 ## Unreleased
 
+## 0.1.0 - 2026-12-30
+
+The first release.
+
 ### Added
 
 - Read-only health check: about 20 checks for stability and performance, security, the device and its logs, each with evidence, a confidence line and the raw readings.
