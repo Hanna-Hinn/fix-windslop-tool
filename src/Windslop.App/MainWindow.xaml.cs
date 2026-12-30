@@ -12,15 +12,22 @@ namespace Windslop.App;
 
 /// <summary>
 /// The app window. It hosts the UI from wwwroot in WebView2 and answers its messages:
-///   UI -> host: { type: "scan" } | { type: "scanAdmin" } | { type: "rendered" }
-///   host -> UI: { type: "progress", label } | { type: "result", scan } | { type: "cancelled" } | { type: "error", message }
-/// Scanning is read-only. The window itself never runs as administrator.
+///   UI -> host: { type: "hello" } | { type: "acceptTerms" } | { type: "scan" } | { type: "scanAdmin" } | { type: "rendered" }
+///             | { type: "feedback", action: "preview" | "copy" | "save" | "post" | "email", request } | { type: "open", link }
+///   host -> UI: { type: "state", state, terms, forced } | { type: "progress", label } | { type: "result", scan }
+///             | { type: "cancelled" } | { type: "error", message } | { type: "feedback", action, ok, message, title, markdown }
+/// Scanning is read-only. The window itself never runs as administrator, and it sends nothing anywhere: a feedback
+/// note is text the person reads; "post" only opens the project's feedback form in their own browser, and "email" only
+/// opens a new message to the project in their own mail program.
 /// </summary>
 public partial class MainWindow : Window
 {
     const string Host = "windslop.example";
 
     readonly Options _options = Options.Parse(Environment.GetCommandLineArgs().Skip(1).ToArray());
+    readonly string _settingsFile = SettingsFile.DefaultPath;
+    Settings _settings = new();
+    string? _scanJson;
     bool _busy;
 
     public MainWindow()
@@ -43,12 +50,14 @@ public partial class MainWindow : Window
         }
         catch (Exception e) when (e is WebView2RuntimeNotFoundException or COMException or UnauthorizedAccessException or IOException)
         {
-            ShowFallback(e is WebView2RuntimeNotFoundException
-                ? "The Microsoft Edge WebView2 Runtime is not installed. It comes with Windows 11 and can be installed from Microsoft for Windows 10."
-                : $"The browser component failed to start: {e.Message}");
+            var missing = e is WebView2RuntimeNotFoundException;
+            ShowFallback(missing
+                ? "Windslop draws its window with the Microsoft Edge WebView2 Runtime, and it is not installed on this PC. Windows 11 includes it; for Windows 10 it is a free download from Microsoft. Install it, then start Windslop again."
+                : $"The browser component failed to start: {e.Message}", offerInstall: missing);
             return;
         }
 
+        _settings = SettingsFile.Load(_settingsFile);
         var core = Web.CoreWebView2;
         // The UI is served from local files under a made-up host name. Nothing is fetched from the internet.
         core.SetVirtualHostNameToFolderMapping(Host, Path.Combine(AppContext.BaseDirectory, "wwwroot"), CoreWebView2HostResourceAccessKind.Deny);
@@ -72,21 +81,29 @@ public partial class MainWindow : Window
     {
         // Only our own page may talk to the host.
         if (!e.Source.StartsWith($"https://{Host}/", StringComparison.OrdinalIgnoreCase)) return;
-        string? type;
+        JsonElement message;
         try
         {
             using var doc = JsonDocument.Parse(e.WebMessageAsJson);
-            type = doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("type", out var t) ? t.GetString() : null;
+            if (doc.RootElement.ValueKind != JsonValueKind.Object) return;
+            message = doc.RootElement.Clone();
         }
         catch (JsonException) { return; }
 
         try
         {
-            switch (type)
+            switch (Text(message, "type"))
             {
+                case "hello": await PostStateAsync(); break;
+                case "acceptTerms":
+                    _settings = SettingsFile.AcceptTerms(_settingsFile, DateTime.Now);
+                    await PostStateAsync();
+                    break;
                 case "scan": await ScanAsync(); break;
                 case "scanAdmin": await ScanAsAdministratorAsync(); break;
                 case "rendered": await CaptureAsync(); break;
+                case "feedback": BuildFeedback(message); break;
+                case "open": OpenLink(Text(message, "link")); break;
             }
         }
         catch (Exception ex)
@@ -94,6 +111,27 @@ public partial class MainWindow : Window
             _busy = false;
             Post(new { type = "error", message = ex.Message });
         }
+    }
+
+    static string Text(JsonElement message, string name) =>
+        message.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
+
+    /// <summary>
+    /// Tells the page what it needs before the first scan: whether the terms are accepted, their text, and what this PC
+    /// has and lacks. The page shows the welcome steps when the terms are not accepted yet.
+    /// </summary>
+    async Task PostStateAsync()
+    {
+        var facts = await Task.Run(() => Setup.Probe(AppContext.BaseDirectory));
+        // This page is being drawn by WebView2, so its real version is known here whatever the installer recorded.
+        facts = facts with { WebView2 = Web.CoreWebView2.Environment.BrowserVersionString };
+        Post(new { type = "state", state = Setup.State(facts, _settings, forWindow: true), terms = Docs.Terms, forced = _options.Onboarding });
+    }
+
+    /// <summary>No scan before the terms are accepted. The page asks first; this is the same rule on the side that scans.</summary>
+    void RequireTerms()
+    {
+        if (!_settings.TermsAccepted) throw new InvalidOperationException("The terms of use have not been accepted yet.");
     }
 
     async Task ScanAsync()
@@ -107,6 +145,7 @@ public partial class MainWindow : Window
                 PostResult(await File.ReadAllTextAsync(file));
                 return;
             }
+            RequireTerms();
             var result = await Task.Run(() => Scanner.Run(label => Dispatcher.BeginInvoke(() => Post(new { type = "progress", label }))));
             PostResult(Scanner.ToJson(result));
         }
@@ -124,6 +163,7 @@ public partial class MainWindow : Window
         var outFile = Path.Combine(Path.GetTempPath(), $"windslop-scan-{Guid.NewGuid():N}.json");
         try
         {
+            RequireTerms();
             var helper = Path.Combine(AppContext.BaseDirectory, "Windslop.Cli.exe");
             if (!File.Exists(helper)) throw new FileNotFoundException("The scan helper (Windslop.Cli.exe) is missing from the app folder.");
 
@@ -133,7 +173,8 @@ public partial class MainWindow : Window
             {
                 process = Process.Start(new ProcessStartInfo(helper)
                 {
-                    Arguments = $"--out \"{outFile}\"",
+                    // The terms were accepted in this window. The helper may run under another account, which has not been asked.
+                    Arguments = $"--accept-terms --out \"{outFile}\"",
                     UseShellExecute = true,
                     Verb = "runas",
                     WindowStyle = ProcessWindowStyle.Hidden,
@@ -161,10 +202,109 @@ public partial class MainWindow : Window
     void PostResult(string scanJson)
     {
         using (JsonDocument.Parse(scanJson)) { } // refuse anything that is not JSON before handing it to the page
+        _scanJson = scanJson;
         Web.CoreWebView2.PostWebMessageAsJson($"{{\"type\":\"result\",\"scan\":{scanJson}}}");
     }
 
-    void Post(object message) => Web.CoreWebView2?.PostWebMessageAsJson(JsonSerializer.Serialize(message));
+    void Post(object message) => Web.CoreWebView2?.PostWebMessageAsJson(JsonSerializer.Serialize(message, Scanner.Json));
+
+    /// <summary>
+    /// Builds a feedback note from the scan on screen and shows, copies or saves it. "post" copies the note and opens
+    /// the project's feedback form in the person's browser, where they paste, read and submit it. "email" does the same
+    /// with a new message to the project in the person's mail program. Nothing is sent from here.
+    /// </summary>
+    void BuildFeedback(JsonElement message)
+    {
+        var action = Text(message, "action");
+        FeedbackRequest? request = null;
+        try
+        {
+            if (message.TryGetProperty("request", out var asked) && asked.ValueKind == JsonValueKind.Object) request = asked.Deserialize<FeedbackRequest>(Scanner.Json);
+        }
+        catch (JsonException) { }
+        if (request == null) return;
+        // The window is used by a person, so a note from here is never marked as written by an assistant.
+        request = request with { Kind = request.Kind ?? "", Note = request.Note ?? "", Agent = null };
+
+        void Reply(bool ok, string text, FeedbackReport? note = null) =>
+            Post(new { type = "feedback", action, ok, message = text, title = note?.Title, markdown = note?.Markdown });
+
+        var scan = _scanJson == null ? null : Scanner.FromJson(_scanJson);
+        if (Feedback.Problem(request, scan) is string problem)
+        {
+            Reply(false, problem);
+            return;
+        }
+        var report = Feedback.Build(scan, request, Identity.Current(), AppVersion.Current, Environment.OSVersion.VersionString);
+        switch (action)
+        {
+            case "preview":
+                Reply(true, "", report);
+                break;
+            case "copy":
+                Reply(Copy(report.Markdown), "", report);
+                break;
+            case "save":
+                var file = Feedback.Save(report, Feedback.DefaultFolder, DateTime.Now);
+                Reply(file != "", file, report);
+                break;
+            case "post":
+                var (url, hasNote) = Feedback.IssueUrl(report);
+                var copied = Copy(report.Markdown);
+                var opened = Open(url);
+                Reply(opened && (copied || hasNote), !opened ? "browser" : hasNote ? "filled" : copied ? "paste" : "clipboard", report);
+                break;
+            case "email":
+                var (mail, mailHasNote) = Feedback.MailUrl(report);
+                var mailCopied = Copy(report.Markdown);
+                var mailOpened = Open(mail);
+                // "manual": no mail program answered. The address is not shown, so the page points to the other ways.
+                Reply(mailOpened && (mailCopied || mailHasNote), !mailOpened ? "manual" : mailHasNote ? "filled" : mailCopied ? "paste" : "clipboard", report);
+                break;
+        }
+    }
+
+    static bool Copy(string text)
+    {
+        try
+        {
+            Clipboard.SetText(text);
+            return true;
+        }
+        catch (ExternalException) { return false; } // another program is holding the clipboard
+    }
+
+    /// <summary>Opens one of the project's pages in the person's own browser. The page names it; the address comes from the app.</summary>
+    static void OpenLink(string name)
+    {
+        if (Project.Links.TryGetValue(name, out var url)) Open(url);
+    }
+
+    /// <summary>Opens a web page in the person's browser, or a new message to the project in their mail program. Nothing else.</summary>
+    static bool Open(string url)
+    {
+        var allowed = url.StartsWith("https://", StringComparison.Ordinal) || url.StartsWith(Feedback.MailTo + "?", StringComparison.Ordinal);
+        if (!allowed) return false;
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            return true;
+        }
+        catch (Exception e) when (e is Win32Exception or InvalidOperationException or FileNotFoundException) { return false; }
+    }
+
+    void GetWebView2(object sender, RoutedEventArgs e) => OpenLink("webview2");
+
+    /// <summary>After WebView2 was installed, the simplest safe way to pick it up is a fresh start of the app.</summary>
+    void StartAgain(object sender, RoutedEventArgs e)
+    {
+        if (Environment.ProcessPath is string exe)
+        {
+            try { Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false })?.Dispose(); }
+            catch (Exception error) when (error is Win32Exception or InvalidOperationException) { return; }
+        }
+        Application.Current.Shutdown();
+    }
 
     /// <summary>Development aid: with --capture, saves a picture of the window once the results are on screen, then exits.</summary>
     async Task CaptureAsync()
@@ -176,10 +316,11 @@ public partial class MainWindow : Window
         Close();
     }
 
-    void ShowFallback(string text)
+    void ShowFallback(string text, bool offerInstall)
     {
         Web.Visibility = Visibility.Collapsed;
         FallbackText.Text = text;
+        FallbackInstall.Visibility = offerInstall ? Visibility.Visible : Visibility.Collapsed;
         Fallback.Visibility = Visibility.Visible;
     }
 
@@ -201,8 +342,9 @@ public partial class MainWindow : Window
 ///   --data-dir path    where the browser component keeps its cache
 ///   --geek             start with geek details on
 ///   --select id        start with this check open
+///   --onboarding       show the welcome steps even when the terms are already accepted
 /// </summary>
-sealed record Options(string? LoadFile, string? CaptureFile, int? Width, int? Height, string? DataDir, bool Geek, string? Select)
+sealed record Options(string? LoadFile, string? CaptureFile, int? Width, int? Height, string? DataDir, bool Geek, string? Select, bool Onboarding)
 {
     public string Query
     {
@@ -223,6 +365,6 @@ sealed record Options(string? LoadFile, string? CaptureFile, int? Width, int? He
             return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
         }
         int? Number(string name) => int.TryParse(Value(name), out var n) && n > 0 ? n : null;
-        return new Options(Value("--load"), Value("--capture"), Number("--width"), Number("--height"), Value("--data-dir"), args.Contains("--geek"), Value("--select"));
+        return new Options(Value("--load"), Value("--capture"), Number("--width"), Number("--height"), Value("--data-dir"), args.Contains("--geek"), Value("--select"), args.Contains("--onboarding"));
     }
 }

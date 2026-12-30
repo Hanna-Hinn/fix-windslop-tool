@@ -13,12 +13,14 @@ Step 1 is built: **observe and check**. The app scans the PC, lists what it foun
 
 The scan is read-only. It changes no setting, service, driver or file on the PC. Fixes come in a later step, each one opt-in and reversible.
 
-This is early software (version 0.x). So far it has been run on few PCs, so a result can be wrong on hardware it has not met. If it is, please [report it](#help-make-it-better).
+This is early software (version 0.x). So far it has been run on few PCs, so a result can be wrong on hardware it has not met. If it is, the app's **Feedback** button writes a note about it for you to [post](#help-make-it-better).
+
+New here? [docs/USING.md](docs/USING.md) explains how to run it, how to read a result, and how to behave with what it finds.
 
 ## What it promises
 
 - **It only looks.** A scan changes nothing on the PC.
-- **Nothing leaves the PC.** Windslop's own code has no telemetry, no update check and no network calls. A scan result or crash file is only shared if you share it.
+- **Nothing leaves the PC.** Windslop's own code has no telemetry, no update check and no network calls. A scan result, a crash file or a feedback note is only shared if you share it. Feedback is text the app writes and shows you; you post it yourself.
 - **It does not guess.** When something cannot be read, the result says "Not checked". Every result shows its evidence and how sure it is.
 - **It asks before it gets more rights.** The window runs as a standard user. "Scan as administrator" starts one small helper through the normal Windows permission prompt.
 
@@ -28,9 +30,10 @@ Releases are on the [Releases page](https://github.com/Hanna-Hinn/fix-windslop-t
 
 1. Download `Windslop-<version>-win-x64.zip` (most PCs) or `Windslop-<version>-win-arm64.zip` (ARM PCs, such as Snapdragon laptops).
 2. Unzip it anywhere and start `Windslop.exe`. Nothing is installed, and .NET does not have to be installed.
-3. To remove it, delete the folder. The app also keeps a small cache and any crash files in `%LOCALAPPDATA%\Windslop`.
+3. The first start shows four short steps: what the app does, the [terms of use](TERMS.md) and [Code of Conduct](CODE_OF_CONDUCT.md) to accept, how to read a result, and what the PC needs. The first scan starts after that. Later starts go straight to the scan.
+4. To remove it, delete the folder. The app also keeps its settings, a small cache, any crash files and saved feedback notes in `%LOCALAPPDATA%\Windslop`.
 
-Needs Windows 10 or 11 with the WebView2 Runtime, which Windows 11 includes. So far it has only been run on Windows 11 on x64. Windows 10 and the ARM download are built but untested: reports are welcome.
+Needs Windows 10 or 11 with the WebView2 Runtime, which Windows 11 includes. When it is missing, the app says so and offers a button that opens Microsoft's download page; `Windslop.Cli.exe --setup` lists what a PC has and lacks. So far it has only been run on Windows 11 on x64. Windows 10 and the ARM download are built but untested: reports are welcome.
 
 The files are not code-signed yet, so Windows SmartScreen may show a warning the first time. Each release lists SHA-256 checksums and has a build provenance attestation. [SECURITY.md](SECURITY.md) shows how to check it.
 
@@ -79,17 +82,25 @@ A caution never changes a finding or its severity, and an unknown fact adds noth
 
 ```
 src/Windslop.Core   the scanner: probes collect facts, check functions turn facts into results
-src/Windslop.Cli    command-line scan that prints or saves the result as JSON
+                    also the feedback note (Feedback.cs), the setup check (Setup.cs) and the terms (Support.cs)
+src/Windslop.Cli    command-line scan that prints or saves the result as JSON; also --setup, --terms, --feedback
 src/Windslop.App    the Windows app: a WPF window that shows the UI in WebView2
   wwwroot/          the UI: plain HTML, CSS and JavaScript, no build step
-tests/              unit tests for the check logic
+                    app.js (results), guide.js (welcome steps), feedback.js (feedback widget), dom.js (shared helpers)
+tests/              unit tests for the check logic, the feedback note, the terms and the setup check
+docs/USING.md       how to run Windslop and how to behave with what it finds
+TERMS.md            the terms of use the app asks a person to accept before the first scan
+AGENTS.md           the guide an AI assistant follows when it runs Windslop for a person
+scripts/setup.ps1   checks for the .NET SDK and WebView2 and offers to install what is missing, then builds and runs
 ```
 
 How the pieces talk:
 
 ```
 Windslop.exe (standard user)
+  ├─ first start: welcome steps and terms ──► accepted ──► remembered in %LOCALAPPDATA%\Windslop\settings.json
   ├─ runs the scan in Windslop.Core ──► result as JSON ──► wwwroot UI draws it
+  ├─ "Feedback" ──► note built in Windslop.Core, shown in full ──► copied, saved, or pasted by the person into the issue form or an e-mail
   └─ "Scan as administrator" ──► Windows permission prompt ──► Windslop.Cli.exe (elevated)
                                                               └─ writes the same JSON to a temp file, the app loads it
 ```
@@ -100,12 +111,32 @@ Only the small command-line helper is ever elevated. The window itself always ru
 
 Needs the .NET 10 SDK on Windows. The app also needs the WebView2 Runtime, which Windows 11 includes.
 
+`scripts/setup.ps1` checks for both, asks before it installs what is missing (with winget), then builds and starts the app:
+
+```
+powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
+```
+
+By hand:
+
 ```
 dotnet build Windslop.sln
 dotnet test Windslop.sln
 dotnet format Windslop.sln --verify-no-changes
 dotnet run --project src/Windslop.App
-dotnet run --project src/Windslop.Cli -- --out scan.json
+dotnet run --project src/Windslop.Cli -- --accept-terms --out scan.json
+```
+
+The first scan asks for the [terms of use](TERMS.md). `--accept-terms` accepts them from a script; without it the command line asks you to type `yes`.
+
+Other things the command line does (`--help` lists everything):
+
+```
+Windslop.Cli --setup                 what this PC has, and what is missing
+Windslop.Cli --terms                 print the terms of use
+Windslop.Cli --feedback --scan scan.json --kind false-alarm --check battery --note "..."
+                                     build a feedback note; it prints the note and sends nothing
+Windslop.Cli --agent-guide           the guide for AI assistants
 ```
 
 Switches for working on the UI (none is needed for normal use):
@@ -115,6 +146,7 @@ Windslop.exe --load scan.json          show a saved scan instead of scanning
 Windslop.exe --capture window.png      save a picture of the window once results are shown, then exit
 Windslop.exe --width 420 --height 800  window size
 Windslop.exe --geek --select graphics  start with geek details on and one check open
+Windslop.exe --onboarding              show the welcome steps even when the terms are already accepted
 ```
 
 The UI also opens in a normal browser for layout work: serve `src/Windslop.App/wwwroot` from a local web server and put a saved scan next to it as `dev-scan.json`. That file describes a real PC, so git ignores it.
@@ -125,12 +157,24 @@ The UI also opens in a normal browser for layout work: serve `src/Windslop.App/w
 - Nothing is hard-coded to one machine or one brand.
 - A check says how sure it is. When something could not be read, the result is "Not checked", never a guess.
 - Text from the PC (service, program and driver names) is shown as text, never as HTML.
+- Nothing is sent. A feedback note is built on the PC, shown in full, and posted by the person.
 
 [CONTRIBUTING.md](CONTRIBUTING.md) has the full list and the steps for adding a check.
 
+## Feedback
+
+Windslop has met few PCs. The feedback module is how it learns about the rest, without anything being sent behind anyone's back.
+
+- **In the app:** the **Feedback** button (and "Wrong on this PC? Tell us" inside each check) writes a note: your words, the device, the result of every check, how each part of the scan went, and a block a program can read. The app shows the whole note. "Post on GitHub" copies it and opens the project's [Device feedback form](.github/ISSUE_TEMPLATE/device_feedback.yml) in your browser, where you paste and submit it. No GitHub account? "Send by e-mail" copies the note and opens a new message to the project in your mail program. "Copy" and "Save as a file" are there too.
+- **From the command line:** `Windslop.Cli --feedback` builds the same note from a saved scan.
+- **With an AI assistant:** [AGENTS.md](AGENTS.md) tells an assistant how to run Windslop, how to explain results safely, and how to prepare a note. It has to show the person the note and get a yes before anything is posted. `Windslop.Cli --agent-guide` prints it, and `.claude/skills/windslop` makes it a skill for assistants that read skills. The guide is not shown in the app window, because the window is for people; nothing in it is secret.
+- **What is taken out:** the user name, the PC's name, the user folder, network addresses, account ids and e-mail addresses. This works on patterns and can miss something, which is why the person reads the note first.
+- **What each note adds:** `probes` in the scan result records how long each part of the scan took and what kind of error stopped it. A note carries that, so a probe that fails on one maker's hardware shows up as a pattern across notes.
+
 ## Help make it better
 
-- **Something broke, or a result is wrong on your PC:** [open an issue](https://github.com/Hanna-Hinn/fix-windslop-tool/issues/new/choose). Reports of wrong or unsafe results are the most useful ones.
+- **A result is wrong on your PC, or right on unusual hardware:** use the **Feedback** button in the app.
+- **Something broke:** [open an issue](https://github.com/Hanna-Hinn/fix-windslop-tool/issues/new/choose). Reports of wrong or unsafe results are the most useful ones.
 - **Send a change:** fork, branch, pull request. Nobody pushes to `main` directly, and the "Build and test" check has to pass. See [CONTRIBUTING.md](CONTRIBUTING.md).
 - **Security problem:** report it privately, as described in [SECURITY.md](SECURITY.md).
 

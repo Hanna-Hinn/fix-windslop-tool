@@ -80,6 +80,9 @@ public sealed record Graphs(
     LogsGraph? Logs = null,
     SwitchGraph? Switching = null);
 
+/// <summary>How one probe of the scan itself went: how long it took, and the kind of error when it failed.</summary>
+public sealed record ProbeRun(string Id, int Milliseconds, bool Ok, string? Error = null);
+
 public sealed record MachineInfo(string Model, string Cpu, double RamGb, IReadOnlyList<string> Gpus, string Os, string Build, string Bios);
 
 public sealed record ScanResult(
@@ -91,4 +94,5 @@ public sealed record ScanResult(
     IReadOnlyList<CheckResult> Checks,
     Graphs Graphs,
     IReadOnlyList<InfoGroup>? Device = null,
-    string? ToolVersion = null);
+    string? ToolVersion = null,
+    IReadOnlyList<ProbeRun>? Probes = null);

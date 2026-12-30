@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.Json;
 
 namespace Windslop.Core;
 
@@ -60,5 +61,100 @@ public static class CrashLog
         {
             return "";
         }
+    }
+}
+
+/// <summary>Where the project lives. The app only ever opens addresses listed here, and only when the person asks.</summary>
+public static class Project
+{
+    public const string Url = "https://github.com/Hanna-Hinn/fix-windslop-tool";
+
+    /// <summary>
+    /// Where a feedback note goes by e-mail, for people without a GitHub account. The app only ever opens a new message
+    /// to it, and never prints it: not in the window, the command line, the note or the documents.
+    /// </summary>
+    public const string FeedbackEmail = "hanna.hinn30+windslop+tool@gmail.com";
+
+    /// <summary>Pages the app may open in the person's own browser, by name. The page never supplies an address itself.</summary>
+    public static readonly IReadOnlyDictionary<string, string> Links = new Dictionary<string, string>
+    {
+        ["project"] = Url,
+        ["terms"] = Url + "/blob/main/TERMS.md",
+        ["conduct"] = Url + "/blob/main/CODE_OF_CONDUCT.md",
+        ["guide"] = Url + "/blob/main/docs/USING.md",
+        ["issues"] = Url + "/issues",
+        ["webview2"] = "https://developer.microsoft.com/microsoft-edge/webview2/",
+    };
+}
+
+/// <summary>Texts that travel inside the program, so they are there without the repository: the terms and the guide for AI assistants.</summary>
+public static class Docs
+{
+    public static string Terms => Read("TERMS.md");
+    public static string AgentGuide => Read("AGENTS.md");
+
+    static string Read(string name)
+    {
+        using var stream = typeof(Docs).Assembly.GetManifestResourceStream("Windslop." + name);
+        if (stream == null) return "";
+        using var reader = new StreamReader(stream, Encoding.UTF8);
+        return reader.ReadToEnd().ReplaceLineEndings("\n");
+    }
+}
+
+/// <summary>
+/// The terms of use a person accepts before the first scan. Raising Version makes every copy of the app ask again,
+/// so it changes only when TERMS.md changes in a way that matters to the person.
+/// </summary>
+public static class Terms
+{
+    public const string Version = "1";
+
+    /// <summary>The few sentences shown where the whole text does not fit, such as a command window.</summary>
+    public static readonly IReadOnlyList<string> Short =
+    [
+        "The scan only reads. It changes nothing on this PC.",
+        "Nothing is sent anywhere. Feedback is text that you read and then post or e-mail yourself.",
+        "This is early software. A result can be wrong, and its advice is information, not professional service: you decide what to do with it.",
+        "It comes with no warranty (MIT License).",
+        "Run it only on a PC that is yours or that you are allowed to examine, and follow the Code of Conduct when you take part in the project.",
+    ];
+}
+
+/// <summary>The little the app remembers between runs. It stays on this PC.</summary>
+public sealed record Settings(string? TermsVersion = null, DateTime? TermsAcceptedAt = null)
+{
+    public bool TermsAccepted => TermsVersion == Terms.Version;
+}
+
+public static class SettingsFile
+{
+    static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true };
+
+    public static string DefaultPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Windslop", "settings.json");
+
+    /// <summary>A missing or unreadable file is the same as a first run: nothing is accepted yet.</summary>
+    public static Settings Load(string path)
+    {
+        try { return JsonSerializer.Deserialize<Settings>(File.ReadAllText(path), Json) ?? new Settings(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or ArgumentException or NotSupportedException) { return new Settings(); }
+    }
+
+    public static bool Save(string path, Settings settings)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, JsonSerializer.Serialize(settings, Json), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { return false; }
+    }
+
+    public static Settings AcceptTerms(string path, DateTime now)
+    {
+        var settings = Load(path) with { TermsVersion = Terms.Version, TermsAcceptedAt = now };
+        Save(path, settings);
+        return settings;
     }
 }

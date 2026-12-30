@@ -2,9 +2,12 @@
 // It only displays a scan result (the ScanResult JSON built by Windslop.Core). It never touches the PC itself.
 // Text from the scan is always written with textContent, never as HTML: names of services and programs are not trusted.
 
+import { $, clamp, h, hideTip, readSetting, saveSetting, svgIcon } from './dom.js';
+import { createGuide } from './guide.js';
+import { createFeedback } from './feedback.js';
+
 const host = window.chrome?.webview ?? null;
 const params = new URLSearchParams(location.search);
-const $ = (id) => document.getElementById(id);
 
 const SEVERITY = { critical: 'Critical', warning: 'Warning', healthy: 'Healthy', notChecked: 'Not checked' };
 // Checks are listed in these groups, in this order. A scan without groups lands in the first one.
@@ -25,42 +28,10 @@ const state = {
   geek: params.has('geek') ? params.get('geek') !== '0' : readSetting('geek') === '1',
   busy: false,
   split: true,
+  app: null, // what the app reported at start: version, terms, what this PC has
 };
 
 // ---------- small helpers ----------
-
-function readSetting(key) {
-  try { return localStorage.getItem(`windslop.${key}`); } catch { return null; }
-}
-function saveSetting(key, value) {
-  try { localStorage.setItem(`windslop.${key}`, value); } catch { /* settings are a convenience only */ }
-}
-
-/** Builds an element. Strings become text nodes; null and false children are skipped. */
-function h(tag, props, ...kids) {
-  const el = document.createElement(tag);
-  for (const [key, value] of Object.entries(props ?? {})) {
-    if (value == null || value === false) continue;
-    if (key === 'class') el.className = value;
-    else if (key === 'text') el.textContent = value;
-    else if (key === 'style') for (const [name, v] of Object.entries(value)) el.style.setProperty(name, v);
-    else if (key === 'tip') attachTip(el, value);
-    else if (key.startsWith('on')) el.addEventListener(key.slice(2), value);
-    else el.setAttribute(key, value === true ? '' : value);
-  }
-  for (const kid of kids.flat(Infinity)) if (kid != null && kid !== false) el.append(kid);
-  return el;
-}
-
-function svgIcon(className, pathData) {
-  const ns = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(ns, 'svg');
-  for (const [k, v] of Object.entries({ class: className, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' })) svg.setAttribute(k, v);
-  const path = document.createElementNS(ns, 'path');
-  for (const [k, v] of Object.entries({ d: pathData, stroke: 'currentColor', 'stroke-width': '1.5', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) path.setAttribute(k, v);
-  svg.append(path);
-  return svg;
-}
 
 // Dates are written the same way the scanner writes them in its sentences: "29 Dec".
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -76,36 +47,10 @@ function stamp(iso) {
 const num = (value, digits = 0) => Number(value).toLocaleString('en-GB', { maximumFractionDigits: digits });
 const gb = (value) => Number(value).toFixed(1);
 const plural = (n, one, many) => `${num(n)} ${n === 1 ? one : many}`;
-const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 function duration(minutes) {
   const hours = Math.floor(minutes / 60), rest = minutes % 60;
   return hours === 0 ? `${rest} min` : rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
 }
-
-// ---------- tooltip for chart marks (mouse and keyboard) ----------
-
-const tipBox = $('tip');
-function attachTip(el, { title, text, focusable = true }) {
-  if (focusable) el.tabIndex = 0;
-  el.setAttribute('role', 'img');
-  el.setAttribute('aria-label', text ? `${title}. ${text}` : title);
-  const show = () => {
-    tipBox.replaceChildren(...[h('b', { text: title }), text ? h('span', { text }) : null].filter(Boolean));
-    tipBox.hidden = false;
-    const target = el.getBoundingClientRect(), box = tipBox.getBoundingClientRect();
-    const left = clamp(target.left + target.width / 2 - box.width / 2, 8, window.innerWidth - box.width - 8);
-    const above = target.top - box.height - 8;
-    tipBox.style.left = `${left}px`;
-    tipBox.style.top = `${above < 8 ? target.bottom + 8 : above}px`;
-  };
-  el.addEventListener('mouseenter', show);
-  el.addEventListener('focus', show);
-  el.addEventListener('mouseleave', hideTip);
-  el.addEventListener('blur', hideTip);
-}
-function hideTip() { tipBox.hidden = true; }
-window.addEventListener('scroll', hideTip, { passive: true });
-window.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTip(); });
 
 // ---------- page chrome ----------
 
@@ -145,8 +90,9 @@ function render() {
   const main = $('main');
   hideTip();
   if (!s) {
-    main.replaceChildren(h('div', { class: 'empty' }, h('h2', { text: 'Scanning this PC' }),
-      h('p', { text: 'Reading logs and settings takes about 20 seconds. Nothing is changed.' })));
+    main.replaceChildren(state.busy
+      ? h('div', { class: 'empty' }, h('h2', { text: 'Scanning this PC' }), h('p', { text: 'Reading logs and settings takes about 20 seconds. Nothing is changed.' }))
+      : h('div', { class: 'empty' }, h('h2', { text: 'No scan yet' }), h('p', { text: 'The first scan starts after the welcome steps. Nothing has been read or changed.' })));
     return;
   }
   $('machine').textContent = machineLine(s.machine ?? {});
@@ -241,6 +187,9 @@ function details(c, s) {
       h('ul', { class: 'evidence' }, c.evidence.map((e) => h('li', null, h('span', { text: e }))))) : null,
     c.cautions?.length ? cautions(c, s) : null,
     h('div', { class: 'boxes' }, box('How sure', c.confidence), box('Next', c.next)),
+    c.id === 'admin' ? null : h('div', { class: 'admin-action' },
+      h('button', { type: 'button', class: 'btn', onclick: () => feedback.open(c.id), text: 'Wrong on this PC? Tell us' }),
+      h('span', { class: 'muted', text: 'Writes a note you can read before anything is shared.' })),
     canElevate ? h('div', { class: 'admin-action' },
       h('button', { type: 'button', class: 'btn', 'data-needs-idle': true, disabled: state.busy, onclick: () => startScan(true), text: 'Scan as administrator' }),
       h('span', { class: 'muted', text: 'Windows will ask for permission. The scan stays read-only.' })) : null,
@@ -533,9 +482,28 @@ function rawTable(s) {
 
 function startScan(asAdministrator = false) {
   if (state.busy) return;
+  // No scan before the terms are accepted: the welcome steps come first.
+  if (!state.app?.termsAccepted) {
+    guide.open(true);
+    return;
+  }
   setBusy(true, asAdministrator ? 'Asking Windows for permission…' : 'Starting the scan…');
+  if (!state.scan) render();
   if (host) host.postMessage({ type: asAdministrator ? 'scanAdmin' : 'scan' });
   else loadSavedScan();
+}
+
+/** Messages to the app. Outside the app (a plain browser, during development) the page answers the few it can itself. */
+function send(message) {
+  if (host) {
+    host.postMessage(message);
+    return;
+  }
+  if (message.type === 'acceptTerms') saveSetting('terms', '1');
+  if (message.type === 'hello' || message.type === 'acceptTerms') {
+    onMessage({ type: 'state', forced: params.has('onboarding'), terms: '',
+      state: { version: 'development', termsVersion: 'development', termsAccepted: readSetting('terms') === '1', ready: true, setup: [], kinds: [] } });
+  }
 }
 
 /** Outside the app (a plain browser, during development) the page shows a saved scan if one sits next to it. */
@@ -551,6 +519,20 @@ async function loadSavedScan() {
 
 function onMessage(message) {
   switch (message?.type) {
+    case 'state': {
+      const firstReport = !state.app;
+      state.app = message.state;
+      feedback.setKinds(message.state?.kinds);
+      guide.update(message.state, message.terms);
+      if (!firstReport) break;
+      // First start, or the terms changed: the welcome steps. Otherwise straight to the scan, as before.
+      if (!message.state?.termsAccepted || message.forced) guide.open(true);
+      else startScan(false);
+      break;
+    }
+    case 'feedback':
+      feedback.onReply(message);
+      break;
     case 'progress':
       if (state.busy) setStatus(`${message.label}…`, 'busy');
       break;
@@ -578,8 +560,13 @@ function onMessage(message) {
 
 // ---------- start ----------
 
+const guide = createGuide({ send, onStart: () => startScan(false) });
+const feedback = createFeedback({ send, getScan: () => state.scan });
+
 host?.addEventListener('message', (e) => onMessage(e.data));
 $('scan').addEventListener('click', () => startScan(false));
+$('guide-open').addEventListener('click', () => guide.open(!state.app?.termsAccepted));
+$('feedback-open').addEventListener('click', () => feedback.open());
 $('geek').addEventListener('click', () => {
   state.geek = !state.geek;
   saveSetting('geek', state.geek ? '1' : '0');
@@ -598,4 +585,5 @@ new ResizeObserver(() => {
 state.split = $('main').clientWidth >= SPLIT_MIN_WIDTH;
 updateGeekButton();
 render();
-startScan(false);
+// The app answers with its state; the scan, or the welcome steps before the first one, start from there.
+send({ type: 'hello' });

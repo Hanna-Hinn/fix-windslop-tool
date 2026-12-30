@@ -29,6 +29,11 @@
     <!-- Every copy of the app carries its licence and the notices of the components it ships with. -->
     <Content Include="..\..\LICENSE" Link="LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" />
+    <!-- So are the texts a person is asked to accept, the guide to using the app, and the guide an AI assistant follows. -->
+    <Content Include="..\..\TERMS.md" Link="TERMS.md" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\CODE_OF_CONDUCT.md" Link="CODE_OF_CONDUCT.md" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\docs\USING.md" Link="USING.md" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\AGENTS.md" Link="AGENTS.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

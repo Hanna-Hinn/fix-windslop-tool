@@ -40,8 +40,23 @@ jobs:
       - name: Formatting
         run: dotnet format Windslop.sln --verify-no-changes --no-restore
 
-      - name: User interface script parses
-        run: node --check src/Windslop.App/wwwroot/app.js
+      - name: User interface scripts parse
+        shell: pwsh
+        run: |
+          Get-ChildItem src/Windslop.App/wwwroot/*.js | ForEach-Object {
+            node --check $_.FullName
+            if ($LASTEXITCODE -ne 0) { throw "$($_.Name) does not parse." }
+            "ok $($_.Name)"
+          }
+
+      # The setup script runs in Windows PowerShell 5.1, which is what a fresh PC has. It only reports here:
+      # 0 means everything is there, 3 means something is missing. Anything else is a broken script.
+      - name: Setup script runs
+        shell: pwsh
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup.ps1 -CheckOnly
+          if ($LASTEXITCODE -notin 0, 3) { throw "scripts/setup.ps1 exited with code $LASTEXITCODE." }
+          $global:LASTEXITCODE = 0
 
       # A real scan on a PC that is nothing like a developer laptop: a server edition of Windows,
       # no battery, no graphics card. It has to finish and give a result for every check.
@@ -49,10 +64,33 @@ jobs:
         shell: pwsh
         run: |
           $file = Join-Path $env:RUNNER_TEMP 'scan.json'
-          dotnet run --project src/Windslop.Cli -c Release --no-build -- --out $file
+          # A scan waits for the terms of use. Without the switch it must refuse and write nothing.
+          # (The empty pipe makes sure the command cannot stop to ask.)
+          '' | dotnet run --project src/Windslop.Cli -c Release --no-build -- --out $file
+          if ($LASTEXITCODE -ne 2 -or (Test-Path $file)) { throw "A scan without accepted terms must stop with code 2; it gave $LASTEXITCODE." }
+          dotnet run --project src/Windslop.Cli -c Release --no-build -- --accept-terms --out $file
           if ($LASTEXITCODE -ne 0) { throw "The scan exited with code $LASTEXITCODE." }
           $scan = Get-Content $file -Raw | ConvertFrom-Json
           if (-not $scan.toolVersion) { throw 'The scan has no tool version.' }
           if ($scan.checks.Count -lt 10) { throw "Only $($scan.checks.Count) checks came back." }
           $scan.checks | ForEach-Object { '{0,-11} {1,-18} {2}' -f $_.severity, $_.id, $_.title }
           "Windslop $($scan.toolVersion): $($scan.checks.Count) checks in $($scan.durationSeconds) s"
+          if ($scan.probes.Count -lt 10) { throw "Only $($scan.probes.Count) probes were recorded." }
+          $scan.probes | ForEach-Object { '{0,-11} {1,6} ms  {2}' -f $_.id, $_.milliseconds, $(if ($_.ok) { 'read' } else { "failed: $($_.error)" }) }
+
+      # The setup check and a feedback note, built from the scan of this runner. Neither sends anything.
+      - name: Setup check and feedback note
+        shell: pwsh
+        run: |
+          dotnet run --project src/Windslop.Cli -c Release --no-build -- --setup
+          if ($LASTEXITCODE -ne 0) { throw "The setup check exited with code $LASTEXITCODE on a PC that can scan." }
+          $scan = Join-Path $env:RUNNER_TEMP 'scan.json'
+          $note = Join-Path $env:RUNNER_TEMP 'feedback.md'
+          $check = (Get-Content $scan -Raw | ConvertFrom-Json).checks[0].id
+          dotnet run --project src/Windslop.Cli -c Release --no-build -- --feedback --scan $scan --kind correct --check $check --agent 'CI' --out $note
+          if ($LASTEXITCODE -ne 0) { throw "Building a feedback note exited with code $LASTEXITCODE." }
+          $text = Get-Content $note -Raw
+          if ($text -notmatch 'windslop-feedback/1') { throw 'The feedback note has no machine-readable block.' }
+          if ($text -match [regex]::Escape($env:COMPUTERNAME)) { throw 'The feedback note still names this computer.' }
+          if ($text -match [regex]::Escape($env:USERNAME)) { throw 'The feedback note still names this user.' }
+          Get-Content $note -TotalCount 25

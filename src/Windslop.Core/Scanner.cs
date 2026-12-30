@@ -17,6 +17,17 @@ public static class Scanner
 
     public static string ToJson(ScanResult result) => JsonSerializer.Serialize(result, Json);
 
+    /// <summary>Reads a saved scan back. Null when the text is not a scan result.</summary>
+    public static ScanResult? FromJson(string json)
+    {
+        try
+        {
+            var scan = JsonSerializer.Deserialize<ScanResult>(json, Json);
+            return scan?.Checks == null || scan.Machine == null ? null : scan;
+        }
+        catch (Exception e) when (e is JsonException or NotSupportedException or ArgumentException) { return null; }
+    }
+
     public static string ToolVersion => AppVersion.Current;
 
     public static ScanResult Run(Action<string>? progress = null)
@@ -27,12 +38,21 @@ public static class Scanner
         var checks = new List<CheckResult>();
 
         // One broken probe must not take the whole scan down: it becomes a "not checked" entry instead.
+        // How each probe went is kept too: a probe that is slow or fails on one kind of PC is how the scan gets better.
+        var probes = new List<ProbeRun>();
         T? Step<T>(string label, string category, string id, string title, Func<T> probe) where T : class
         {
             progress?.Invoke(label);
-            try { return probe(); }
+            var timer = Stopwatch.StartNew();
+            try
+            {
+                var facts = probe();
+                probes.Add(new ProbeRun(id, (int)timer.ElapsedMilliseconds, true));
+                return facts;
+            }
             catch (Exception e)
             {
+                probes.Add(new ProbeRun(id, (int)timer.ElapsedMilliseconds, false, e.GetType().Name));
                 checks.Add(new CheckResult(id, title, Severity.NotChecked, "Could not be read",
                     "This check failed to run, so it has no result.", [], "Not applicable: nothing was measured.", "Scan again.",
                     [$"{e.GetType().Name}: {e.Message}"])
@@ -125,7 +145,7 @@ public static class Scanner
 
         var machine = Machine(memory, graphics);
         var deviceInfo = devices == null ? null : Devices.Info(devices, machine, graphics, disk, now);
-        return new ScanResult(now, elevated, Math.Round(clock.Elapsed.TotalSeconds, 1), machine, Tiles(ordered, shutdowns, battery, memory, disk, now), ordered, graphs, deviceInfo, ToolVersion);
+        return new ScanResult(now, elevated, Math.Round(clock.Elapsed.TotalSeconds, 1), machine, Tiles(ordered, shutdowns, battery, memory, disk, now), ordered, graphs, deviceInfo, ToolVersion, probes);
     }
 
     sealed record Box<T>(T Value);

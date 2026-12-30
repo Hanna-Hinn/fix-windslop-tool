@@ -1,0 +1,76 @@
+name: Device feedback
+description: A note built by the app's "Feedback" button or by an AI assistant - what a check got right or wrong on your PC.
+labels: ["device-feedback"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks. Notes like this are how the scan learns about PCs it has not met.
+
+        The app (or `Windslop.Cli --feedback`) wrote the note and filled in the fields below. It took out the user name, the PC's name, the user folder, network addresses, account ids and e-mail addresses, but it works on patterns and can miss something.
+
+        **Read the whole note before you press Submit. It will be public.** Please do not report security problems here: see the Security tab.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What is this about?
+      options:
+        - It reports a problem that is not there
+        - It misses a problem that is there
+        - The advice would be unsafe or harmful to follow
+        - The explanation is wrong or hard to understand
+        - It says "Not checked" but should have a result
+        - The result is right on this PC
+        - An idea for a new check or a better reading
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: check
+    attributes:
+      label: Which check?
+      description: The title shown in the list, or "Windslop as a whole".
+      placeholder: Battery wear and runtime (battery)
+  - type: input
+    id: device
+    attributes:
+      label: Device
+      description: Maker and model. Many checks behave differently per maker.
+      placeholder: Dell XPS 13 9340 laptop
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: Windows 11 Home 24H2 (build 26100.2605)
+  - type: input
+    id: version
+    attributes:
+      label: Windslop version
+      placeholder: 0.1.0+ff66a3a
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Report
+      description: Paste the note here (Ctrl+V). The app copied it for you when it opened this page.
+    validations:
+      required: true
+  - type: dropdown
+    id: reporter
+    attributes:
+      label: Who wrote the note?
+      options:
+        - I did, with the app
+        - An AI assistant, and I read and approved it
+    validations:
+      required: true
+  - type: checkboxes
+    id: checked
+    attributes:
+      label: Before you send
+      options:
+        - label: I read the whole note and removed what I do not want to be public.
+          required: true
+        - label: This is not a security problem (those go to the Security tab).
+          required: true

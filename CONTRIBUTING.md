@@ -5,7 +5,7 @@ Thanks for helping. This tool runs on other people's PCs and tells them what to 
 ## Ways to help
 
 - **Report a problem**: open an issue with the "Bug report" form.
-- **Report a wrong or unsafe result**: the scan said something that is not true on your PC, or gave advice that would be risky to follow. These reports are the most valuable ones. Use the "Wrong or unsafe result" form.
+- **Report a wrong or unsafe result**: the scan said something that is not true on your PC, or gave advice that would be risky to follow. These reports are the most valuable ones. The app's **Feedback** button writes the note for you and opens the "Device feedback" form; the "Wrong or unsafe result" form is there for writing one by hand.
 - **Suggest a check**: use the "New check" form. Say where the facts would come from.
 - **Send a change**: see below.
 - **Security problems**: do not open an issue. Follow [SECURITY.md](SECURITY.md).
@@ -36,7 +36,9 @@ dotnet format Windslop.sln --verify-no-changes
 node --check src/Windslop.App/wwwroot/app.js
 ```
 
-The last line is only needed when you change the user interface, and needs Node.js. CI runs all four on every pull request, and treats a compiler warning as an error.
+The last line is only needed when you change the user interface, and needs Node.js 22 or later; run it for each script file you touched. CI runs all four on every pull request (the last one for every script in `wwwroot`), and treats a compiler warning as an error.
+
+`scripts/setup.ps1` checks for the .NET SDK and the WebView2 Runtime and offers to install what is missing.
 
 `dotnet format Windslop.sln` fixes formatting for you.
 
@@ -51,8 +53,10 @@ These are the rules every change is reviewed against.
 5. **Say how sure you are.** Every result carries its evidence and a confidence line. Do not state a cause the evidence does not show.
 6. **Advice must be safe in context.** If following a check's advice could be unsafe because of what another check found, add a rule to `CrossChecks.cs` and a test for it. This applies to anything that touches startup, firmware, encryption or drivers.
 7. **Text from the PC is text.** Names of services, programs, drivers and devices are shown with `textContent`, never as HTML.
-8. **Nothing leaves the PC.** No network calls, no telemetry, no update check.
-9. **Plain language.** A result has to make sense to someone who does not know what a driver is. Details for experts go in the raw readings ("Geek details").
+8. **Nothing leaves the PC.** No network calls, no telemetry, no update check. Feedback is text built on the PC, shown in full, and posted or e-mailed by the person. The app may open a page in the person's browser, only after a click, and only an address from `Project.Links`; and a new message in the person's mail program, only to `Project.FeedbackEmail`.
+9. **Feedback notes are cleaned.** Anything from the PC that goes into a note passes through `Redact.Text`, and prose goes through `Feedback.Prose` so it cannot notify strangers or break the layout. New fields in a note need a test.
+10. **Terms that change get a new version.** When `TERMS.md` changes in a way that matters to the person, raise `Terms.Version` and the "Version" line in the file together; the app then asks again.
+11. **Plain language.** A result has to make sense to someone who does not know what a driver is. Details for experts go in the raw readings ("Geek details").
 
 ## Adding a check
 
