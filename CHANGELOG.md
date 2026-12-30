@@ -4,6 +4,8 @@ Changes that matter to people using the app. The format follows [Keep a Changelo
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-30
+
 ### Added
 
 - A setup program (`Windslop-<version>-win-x64-setup.exe`, and one for ARM64): it installs the app for all users or only for you, adds it to the Start menu, and removes it again under "Installed apps". The zip download stays.
