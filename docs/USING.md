@@ -4,6 +4,12 @@ How to run Windslop, how to read what it says, and how to behave with what it fi
 
 If you are an AI assistant, read [AGENTS.md](../AGENTS.md) instead. It says the same things as rules for you.
 
+## What Windslop is for
+
+The final goal of Windslop is to fix a Windows PC for you: to apply fixes and updates automatically, repair the problems it finds, and improve the system and its performance in the way you want, without turning off Windows Update and without side effects.
+
+It is not there yet, on purpose. A fix is only as safe as the diagnosis behind it. So the first step, and what this version does, is to diagnose: it scans the PC, explains what it found, and changes nothing. The feedback you send is what makes the diagnosis reliable on more kinds of PC, and that is what makes the later fixes safe.
+
 ## Before you start
 
 - You need Windows 10 or 11.

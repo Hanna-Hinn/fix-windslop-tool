@@ -2,6 +2,12 @@
 
 Thanks for helping. This tool runs on other people's PCs and tells them what to do about problems, so the bar is: correct, careful, and never worse than doing nothing.
 
+## Where the project is going
+
+The final goal is a tool that applies fixes and updates on a Windows PC automatically: it repairs the problems it finds and improves the system and its performance in the way the person wants, without turning off Windows Update and without side effects.
+
+The first step, and the current one, is the diagnosis. The short-term goal is to gather information and improve the diagnostic step with feedback from as many different devices as possible. Changes that make a check more accurate, add evidence, or cover more hardware are the most useful ones right now. The fix step has not started; rule 1 below says where its code will belong.
+
 ## Ways to help
 
 - **Report a problem**: open an issue with the "Bug report" form.

@@ -7,11 +7,35 @@ A tool to clear Windows slop, improve performance and extend the life of the mac
 
 "Windslop" is a working name.
 
+## The goal
+
+**The final goal is a tool that fixes the PC, not one that only describes it.** Windslop is meant to apply fixes and updates on the machine automatically: to repair the problems it finds, and to improve the system and its performance in the way the person using it wants. It has to do this without turning off Windows Update and without side effects.
+
+**The first step is getting the diagnosis right.** A fix is only as safe as the diagnosis behind it, and Windows PCs differ a great deal from one another. So the short-term goal is to gather information and improve the diagnostic step, using feedback from as many different devices as possible. That is the stage the project is at now.
+
+| Step | What it means | Where it stands |
+| --- | --- | --- |
+| 1. Diagnose | Scan the PC, explain what was found, show the evidence, and learn from feedback across many devices. | Built, and being improved with every feedback note. |
+| 2. Fix | Apply the fixes and updates the person chooses, automatically, without disabling Windows Update or causing side effects. | Not started. It begins when the diagnosis is reliable enough to act on. |
+
+## What it looks like
+
+These pictures show the app's own screens with an invented PC ("Contoso Aero 15"). They are not a scan of a real machine.
+
+![The results of a scan: four tiles with the main readings, the list of checks, and one check opened with its evidence, how sure it is, and what to do next.](docs/images/results.png)
+
+| | |
+| --- | --- |
+| ![A check with a caution box: the advice to encrypt the drive comes with a warning, because another check found errors in the security chip.](docs/images/caution.png) | ![The first start: a welcome step that says what Windslop does, before the terms of use.](docs/images/welcome.png) |
+| **Advice that is safe in context.** When another check makes a piece of advice risky, the result says so before you act. | **First start.** Welcome steps and the terms of use come before the first scan. |
+| ![The feedback window: a short form on the left and the whole note on the right, with buttons to copy, save, e-mail or post it.](docs/images/feedback.png) | |
+| **Feedback.** The app writes the note and shows all of it. You decide whether to send it. | |
+
 ## Where it stands
 
 Step 1 is built: **observe and check**. The app scans the PC, lists what it found in plain language, draws graphs, and shows the raw evidence when "Geek details" is on.
 
-The scan is read-only. It changes no setting, service, driver or file on the PC. Fixes come in a later step, each one opt-in and reversible.
+The scan is read-only. It changes no setting, service, driver or file on the PC. Today's version fixes nothing. Fixes come in step 2, each one opt-in and reversible.
 
 This is early software (version 0.x). So far it has been run on few PCs, so a result can be wrong on hardware it has not met. If it is, the app's **Feedback** button writes a note about it for you to [post](#help-make-it-better).
 
@@ -172,6 +196,8 @@ Windslop has met few PCs. The feedback module is how it learns about the rest, w
 - **What each note adds:** `probes` in the scan result records how long each part of the scan took and what kind of error stopped it. A note carries that, so a probe that fails on one maker's hardware shows up as a pattern across notes.
 
 ## Help make it better
+
+Feedback from many different PCs is what the project needs most right now: it is how the diagnosis becomes reliable enough for the fixes that come next. See [The goal](#the-goal).
 
 - **A result is wrong on your PC, or right on unusual hardware:** use the **Feedback** button in the app.
 - **Something broke:** [open an issue](https://github.com/Hanna-Hinn/fix-windslop-tool/issues/new/choose). Reports of wrong or unsafe results are the most useful ones.
