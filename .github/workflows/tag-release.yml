@@ -1,0 +1,49 @@
+name: Tag a release
+
+# When a new version number reaches main, this gives that commit its tag (v1.2.3) and starts the Release workflow
+# for it. Nobody pushes the tag by hand, so it always matches the version and always is on main.
+# It publishes nothing: the Release workflow makes a draft, and a maintainer publishes it.
+on:
+  push:
+    branches: [main]
+    paths: [Directory.Build.props]
+
+permissions:
+  contents: read
+
+concurrency: tag-release
+
+jobs:
+  tag:
+    name: Tag the new version
+    runs-on: windows-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # create the tag
+      actions: write  # start the Release workflow
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Tag the commit and start the release
+        shell: pwsh
+        run: |
+          $tags = @(gh api "repos/$env:GITHUB_REPOSITORY/git/matching-refs/tags/v" --paginate --jq '.[].ref' | ForEach-Object { $_ -replace '^refs/tags/', '' })
+          if ($LASTEXITCODE -ne 0) { throw 'The existing tags could not be listed.' }
+          $tag = ./scripts/release.ps1 -NextTag -ExistingTags $tags
+          if (-not $tag) {
+            'The version on main is not higher than the newest tag, so there is nothing to release.' >> $env:GITHUB_STEP_SUMMARY
+            exit 0
+          }
+          if ($tag -notmatch '^v\d+\.\d+\.\d+$') { throw "Unexpected tag: $tag" }
+
+          gh api "repos/$env:GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$tag" -f "sha=$env:GITHUB_SHA" --silent
+          if ($LASTEXITCODE -ne 0) { throw "Creating the tag $tag failed." }
+
+          # A tag made by a workflow does not start other workflows by itself, so the Release workflow is started here.
+          gh workflow run release.yml --ref $tag
+          if ($LASTEXITCODE -ne 0) { throw "The tag $tag exists, but starting the Release workflow failed. Start it by hand: Actions, Release, Run workflow, and pick the tag." }
+          "Tagged $env:GITHUB_SHA as ``$tag`` and started the Release workflow. It makes a **draft** release to read and publish." >> $env:GITHUB_STEP_SUMMARY
