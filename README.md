@@ -50,7 +50,7 @@ New here? [docs/USING.md](docs/USING.md) explains how to run it, how to read a r
 
 ## Get it
 
-Releases are on the [Releases page](https://github.com/Hanna-Hinn/fix-windslop-tool/releases) once the first one is published.
+The newest release is on the [Releases page](https://github.com/Hanna-Hinn/fix-windslop-tool/releases/latest), under "Assets".
 
 Each release has two kinds of download:
 
@@ -62,7 +62,7 @@ Each release has two kinds of download:
 
 With the setup program:
 
-1. Download it and start it. It asks whether to install for all users (recommended; Windows asks for permission) or only for you. .NET does not have to be installed.
+1. Download it and start it. Windows may first show "Windows protected your PC", because the files are not code-signed yet (see [Code signing policy](#code-signing-policy)): click "More info", then "Run anyway". The setup program asks whether to install for all users (recommended; Windows asks for permission) or only for you. .NET does not have to be installed.
 2. Start Windslop from the Start menu.
 3. The first start shows four short steps: what the app does, the [terms of use](TERMS.md) and [Code of Conduct](CODE_OF_CONDUCT.md) to accept, how to read a result, and what the PC needs. The last step also asks whether Windslop may look for a new version when it starts; that is off unless you tick it. The first scan starts after that. Later starts go straight to the scan.
 4. To remove it, open Settings, Apps, Installed apps, and uninstall Windslop. With the zip, delete the folder instead. Either way the app's settings, a small cache, any crash files and saved feedback notes stay in `%LOCALAPPDATA%\Windslop` until you delete that folder.
@@ -75,7 +75,7 @@ Nothing is looked up unless you click, or ticked "Look for a new version each ti
 
 Needs Windows 10 or 11 with the WebView2 Runtime, which Windows 11 includes. When it is missing, the app says so and offers a button that opens Microsoft's download page; `Windslop.Cli.exe --setup` lists what a PC has and lacks. So far it has only been run on Windows 11 on x64. Windows 10 and the ARM download are built but untested: reports are welcome.
 
-The files are not code-signed yet, so Windows SmartScreen may show a warning the first time. Each release lists SHA-256 checksums and has a build provenance attestation. [SECURITY.md](SECURITY.md) shows how to check it.
+The files are not code-signed yet, so Windows SmartScreen may show a warning the first time: see [Code signing policy](#code-signing-policy). Each release lists SHA-256 checksums and has a build provenance attestation. [SECURITY.md](SECURITY.md) shows how to check it.
 
 ### What the scan checks
 
@@ -247,6 +247,17 @@ Installed copies find a release through "Check for updates" only once it is publ
 To build the same files on your own PC: `powershell -ExecutionPolicy Bypass -File scripts\package.ps1 -GetInnoSetup`. They land in `dist`.
 
 The branch rules for `main` are kept in [.github/rulesets/main.json](.github/rulesets/main.json).
+
+## Code signing policy
+
+Releases are not code-signed yet. The project is applying for free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+- Committers and reviewers: [Hanna-Hinn](https://github.com/Hanna-Hinn)
+- Approvers: [Hanna-Hinn](https://github.com/Hanna-Hinn)
+
+Every release is built by GitHub Actions from a tagged commit on `main`, with nothing added by hand: [Releases](#releases) describes how.
+
+Privacy: this program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. The [terms of use](TERMS.md) say exactly what the update check sends.
 
 ## Licence
 
