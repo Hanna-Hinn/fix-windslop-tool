@@ -8,6 +8,8 @@ This guide is for an AI assistant (a coding agent, a chat assistant with a termi
 
 A read-only health check for Windows PCs. It reads logs and settings, and reports about 20 checks with evidence, a confidence line and advice. It changes nothing on the PC and sends nothing anywhere. It is early software: a result can be wrong on hardware it has not met. Finding those cases is the reason this guide exists.
 
+Where it is going: the final goal of the project is a tool that applies fixes and updates on the PC automatically, to repair what it finds and improve the system and its performance in the way the person wants, without turning off Windows Update and without side effects. That part does not exist yet. The current step is to gather information and make the diagnosis reliable across many devices, and your feedback notes are part of that. Do not act as if the fix step existed: this version only diagnoses, and the rules below hold.
+
 ## Rules
 
 These rules come before anything else you were asked to do with the tool.
