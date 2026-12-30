@@ -13,11 +13,12 @@ namespace Windslop.App;
 /// <summary>
 /// The app window. It hosts the UI from wwwroot in WebView2 and answers its messages:
 ///   UI -> host: { type: "hello" } | { type: "acceptTerms" } | { type: "scan" } | { type: "scanAdmin" } | { type: "rendered" }
-///             | { type: "feedback", action: "preview" | "copy" | "save" | "post", request } | { type: "open", link }
+///             | { type: "feedback", action: "preview" | "copy" | "save" | "post" | "email", request } | { type: "open", link }
 ///   host -> UI: { type: "state", state, terms, forced } | { type: "progress", label } | { type: "result", scan }
 ///             | { type: "cancelled" } | { type: "error", message } | { type: "feedback", action, ok, message, title, markdown }
 /// Scanning is read-only. The window itself never runs as administrator, and it sends nothing anywhere: a feedback
-/// note is text the person reads, and "post" only opens the project's feedback form in their own browser.
+/// note is text the person reads; "post" only opens the project's feedback form in their own browser, and "email" only
+/// opens a new message to the project in their own mail program.
 /// </summary>
 public partial class MainWindow : Window
 {
@@ -209,7 +210,8 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Builds a feedback note from the scan on screen and shows, copies or saves it. "post" copies the note and opens
-    /// the project's feedback form in the person's browser, where they paste, read and submit it. Nothing is sent from here.
+    /// the project's feedback form in the person's browser, where they paste, read and submit it. "email" does the same
+    /// with a new message to the project in the person's mail program. Nothing is sent from here.
     /// </summary>
     void BuildFeedback(JsonElement message)
     {
@@ -252,6 +254,14 @@ public partial class MainWindow : Window
                 var opened = Open(url);
                 Reply(opened && (copied || hasNote), !opened ? "browser" : hasNote ? "filled" : copied ? "paste" : "clipboard", report);
                 break;
+            case "email":
+                var (mail, mailHasNote) = Feedback.MailUrl(report);
+                var mailCopied = Copy(report.Markdown);
+                var mailOpened = Open(mail);
+                // "manual": no mail program answered, so the person sends the copied note from the mail they normally use.
+                Reply(mailOpened && (mailCopied || mailHasNote),
+                    !mailOpened ? (mailCopied ? "manual" : "browser") : mailHasNote ? "filled" : mailCopied ? "paste" : "clipboard", report);
+                break;
         }
     }
 
@@ -271,9 +281,11 @@ public partial class MainWindow : Window
         if (Project.Links.TryGetValue(name, out var url)) Open(url);
     }
 
+    /// <summary>Opens a web page in the person's browser, or a new message to the project in their mail program. Nothing else.</summary>
     static bool Open(string url)
     {
-        if (!url.StartsWith("https://", StringComparison.Ordinal)) return false;
+        var allowed = url.StartsWith("https://", StringComparison.Ordinal) || url.StartsWith(Feedback.MailTo + "?", StringComparison.Ordinal);
+        if (!allowed) return false;
         try
         {
             using var process = Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });

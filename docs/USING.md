@@ -85,12 +85,14 @@ Windslop has met few PCs. When a result is wrong on yours, a note about it is ho
 2. Say what it is about and what you saw. One or two sentences are enough: what the app said, what is actually true, and how you know.
 3. Choose what goes into the note. The device description and the table of results are on by default; the raw readings of the check are off.
 4. Read the note on the right. That text, and nothing else, is what you would post.
-5. **Post on GitHub** copies the note and opens the project's feedback form in your browser. Paste it into "Report" and submit. You need a free GitHub account. **Copy the note** and **Save as a file** are there if you would rather send it another way, or not at all.
+5. **Post on GitHub** copies the note and opens the project's feedback form in your browser. Paste it into "Report" and submit. You need a free GitHub account.
+6. No GitHub account? **Send by e-mail** copies the note and opens a new message to `hanna.hinn30+windslop+tool@gmail.com` in your mail program. Paste the note, read it once more and send. If no mail program opens, paste it into a new message from the mail you normally use.
+7. **Copy the note** and **Save as a file** are there if you would rather send it another way, or not at all.
 
 Things to know:
 
-- **Windslop sends nothing.** The note leaves the PC only when you post it.
-- **A posted note is public.**
+- **Windslop sends nothing.** The note leaves the PC only when you post or e-mail it.
+- **A posted note is public.** An e-mailed note shows the maintainer your e-mail address, and may be copied into a public issue without your name or address.
 - **What is taken out.** Your user name, the PC's name, your user folder, network addresses, account ids and e-mail addresses. This works on patterns and can miss something, so read the note.
 - **What makes a note useful.** One finding per note. A result that is right on unusual hardware is worth a note too: choose "The result is right on this PC".
 - **Security problems** are reported privately, as [SECURITY.md](../SECURITY.md) describes.

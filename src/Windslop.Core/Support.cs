@@ -69,6 +69,9 @@ public static class Project
 {
     public const string Url = "https://github.com/Hanna-Hinn/fix-windslop-tool";
 
+    /// <summary>Where a feedback note goes by e-mail, for people without a GitHub account. The app only ever opens a new message to it.</summary>
+    public const string FeedbackEmail = "hanna.hinn30+windslop+tool@gmail.com";
+
     /// <summary>Pages the app may open in the person's own browser, by name. The page never supplies an address itself.</summary>
     public static readonly IReadOnlyDictionary<string, string> Links = new Dictionary<string, string>
     {
@@ -108,7 +111,7 @@ public static class Terms
     public static readonly IReadOnlyList<string> Short =
     [
         "The scan only reads. It changes nothing on this PC.",
-        "Nothing is sent anywhere. Feedback is text that you read and post yourself.",
+        "Nothing is sent anywhere. Feedback is text that you read and then post or e-mail yourself.",
         "This is early software. A result can be wrong, and its advice is information, not professional service: you decide what to do with it.",
         "It comes with no warranty (MIT License).",
         "Run it only on a PC that is yours or that you are allowed to examine, and follow the Code of Conduct when you take part in the project.",

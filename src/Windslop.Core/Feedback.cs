@@ -89,7 +89,7 @@ public static partial class Redact
 
 /// <summary>
 /// Builds a feedback note from a scan. Nothing here sends anything: the result is text, which the person reads and
-/// then posts on the project's issue tracker themselves (or decides not to).
+/// then posts on the project's issue tracker or sends by e-mail themselves (or decides not to).
 /// </summary>
 public static class Feedback
 {
@@ -278,6 +278,29 @@ public static class Feedback
 
         var full = Join(parts.Append(("report", report.Markdown)));
         return full.Length <= maxLength ? (full, true) : (Join(parts), false);
+    }
+
+    /// <summary>
+    /// "mailto:" and the project's feedback address, which is the only thing of this kind the app opens. The "+" signs
+    /// are written as %2B, because some mail programs read a bare "+" as a space.
+    /// </summary>
+    public static readonly string MailTo = "mailto:" + string.Join("@", Project.FeedbackEmail.Split('@').Select(Uri.EscapeDataString));
+
+    /// <summary>What a new message says when the note is too long to travel in its address.</summary>
+    public const string MailPlaceholder = "Paste the Windslop note here, read it once more, then send.";
+
+    /// <summary>
+    /// The address that opens a new e-mail to the project in the person's own mail program. Like the feedback form, it
+    /// carries the note only when the whole address stays short enough to open; otherwise the person pastes it.
+    /// </summary>
+    public static (string Url, bool HasNote) MailUrl(FeedbackReport report, int maxLength = MaxUrlLength)
+    {
+        // Mail programs expect line breaks in a "mailto:" address as CR LF.
+        string Join(string body) =>
+            $"{MailTo}?subject={Uri.EscapeDataString($"[Windslop] {report.Title}")}&body={Uri.EscapeDataString(body.ReplaceLineEndings("\r\n"))}";
+
+        var full = Join(report.Markdown);
+        return full.Length <= maxLength ? (full, true) : (Join(MailPlaceholder), false);
     }
 
     /// <summary>Saves a copy of the note on this PC and returns its path, or "" when it could not be written.</summary>

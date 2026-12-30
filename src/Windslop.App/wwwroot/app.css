@@ -376,4 +376,5 @@ dialog.sheet.first::backdrop { background: var(--ground); }
 .fb-status { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
 .fb-status.ok { color: var(--ok); }
 .fb-status.bad { color: var(--crit-text); }
-.fb-account { flex: 1 1 100%; }
+.fb-account { flex: 1 1 100%; margin: 0; padding-left: 18px; font-size: 13px; }
+.fb-address { color: var(--text); user-select: all; overflow-wrap: anywhere; }

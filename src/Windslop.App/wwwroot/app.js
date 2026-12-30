@@ -523,6 +523,7 @@ function onMessage(message) {
       const firstReport = !state.app;
       state.app = message.state;
       feedback.setKinds(message.state?.kinds);
+      feedback.setEmail(message.state?.feedbackEmail);
       guide.update(message.state, message.terms);
       if (!firstReport) break;
       // First start, or the terms changed: the welcome steps. Otherwise straight to the scan, as before.

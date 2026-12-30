@@ -100,7 +100,7 @@ How the pieces talk:
 Windslop.exe (standard user)
   ├─ first start: welcome steps and terms ──► accepted ──► remembered in %LOCALAPPDATA%\Windslop\settings.json
   ├─ runs the scan in Windslop.Core ──► result as JSON ──► wwwroot UI draws it
-  ├─ "Feedback" ──► note built in Windslop.Core, shown in full ──► copied, saved, or pasted by the person into the issue form
+  ├─ "Feedback" ──► note built in Windslop.Core, shown in full ──► copied, saved, or pasted by the person into the issue form or an e-mail
   └─ "Scan as administrator" ──► Windows permission prompt ──► Windslop.Cli.exe (elevated)
                                                               └─ writes the same JSON to a temp file, the app loads it
 ```
@@ -165,7 +165,7 @@ The UI also opens in a normal browser for layout work: serve `src/Windslop.App/w
 
 Windslop has met few PCs. The feedback module is how it learns about the rest, without anything being sent behind anyone's back.
 
-- **In the app:** the **Feedback** button (and "Wrong on this PC? Tell us" inside each check) writes a note: your words, the device, the result of every check, how each part of the scan went, and a block a program can read. The app shows the whole note. "Post on GitHub" copies it and opens the project's [Device feedback form](.github/ISSUE_TEMPLATE/device_feedback.yml) in your browser, where you paste and submit it. "Copy" and "Save as a file" are there too.
+- **In the app:** the **Feedback** button (and "Wrong on this PC? Tell us" inside each check) writes a note: your words, the device, the result of every check, how each part of the scan went, and a block a program can read. The app shows the whole note. "Post on GitHub" copies it and opens the project's [Device feedback form](.github/ISSUE_TEMPLATE/device_feedback.yml) in your browser, where you paste and submit it. No GitHub account? "Send by e-mail" copies the note and opens a new message to `hanna.hinn30+windslop+tool@gmail.com` in your mail program. "Copy" and "Save as a file" are there too.
 - **From the command line:** `Windslop.Cli --feedback` builds the same note from a saved scan.
 - **With an AI assistant:** [AGENTS.md](AGENTS.md) tells an assistant how to run Windslop, how to explain results safely, and how to prepare a note. It has to show the person the note and get a yes before anything is posted. `Windslop.Cli --agent-guide` prints it, and `.claude/skills/windslop` makes it a skill for assistants that read skills. The guide is not shown in the app window, because the window is for people; nothing in it is secret.
 - **What is taken out:** the user name, the PC's name, the user folder, network addresses, account ids and e-mail addresses. This works on patterns and can miss something, which is why the person reads the note first.

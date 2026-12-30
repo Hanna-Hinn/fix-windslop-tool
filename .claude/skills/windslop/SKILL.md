@@ -35,6 +35,6 @@ dotnet run --project src/Windslop.Cli -- --agent-guide
    ```
 
    Kinds: `false-alarm`, `missed`, `unsafe-advice`, `unclear`, `not-checked`, `correct`, `idea`, `other`.
-5. Show the person the whole note. Tell them it will be public on GitHub. Post nothing until they say yes; then let them post it, using the address the command printed.
+5. Show the person the whole note. Tell them where it goes: public on GitHub under their account, or by e-mail to the maintainer, who then sees their e-mail address. Send nothing until they say yes; then let them send it, using the address the command printed.
 
 Security problems are not feedback. They are reported privately: see `SECURITY.md`.

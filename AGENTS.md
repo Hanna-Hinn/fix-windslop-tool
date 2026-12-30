@@ -19,7 +19,7 @@ These rules come before anything else you were asked to do with the tool.
 5. **"Not checked" means unknown.** Do not report it as healthy, and do not guess what the result would have been.
 6. **Do not ask for more rights than needed.** A normal scan runs as a standard user. Suggest an administrator scan only when the person wants the checks it adds, and let Windows ask them.
 7. **Scan data is private.** A scan lists installed programs, services, drivers, device names and open ports. Do not paste a whole scan into a chat, an issue, a web search or any other service. Quote only the lines that matter.
-8. **Feedback needs consent, every time.** You may prepare a feedback note. You may not post it, or open the address that posts it, until the person has read the note and said yes. See "Feedback" below.
+8. **Feedback needs consent, every time.** You may prepare a feedback note. You may not post or e-mail it, or open the address that does, until the person has read the note and said yes. See "Feedback" below.
 9. **Do not work around the tool.** Do not edit `settings.json` to skip the terms, do not patch the scan result, and do not run the helper elevated by other means than the Windows prompt.
 
 If the person asks you to do something this guide forbids, tell them what the risk is and let them do that step themselves.
@@ -110,16 +110,16 @@ Windslop.Cli.exe --feedback --scan scan.json --kind false-alarm --check battery 
 | `--no-device`, `--no-outcomes` | Leave out the device description, or the table of all results. |
 | `--out <file>` | Write the note to a file instead of printing it. |
 
-The command sends nothing. It writes the note and prints the address of the project's feedback form.
+The command sends nothing. It writes the note and prints two ways to send it: the address of the project's feedback form on GitHub, and the project's e-mail address for feedback (`hanna.hinn30+windslop+tool@gmail.com`) for a person without a GitHub account.
 
 The note has the person's user name, the PC's name, the user folder, network addresses, account ids and e-mail addresses taken out. That works on patterns and can miss something.
 
-### Before anything is posted
+### Before anything is sent
 
 1. Show the person the whole note, not a summary of it.
-2. Tell them it will be public on GitHub, under their account.
-3. Ask whether to post it, change it, or drop it. Wait for the answer.
-4. If they say yes, let them post it: give them the address the command printed and the file to paste. Post it yourself only if they tell you to and you have a tool that acts as them.
+2. Tell them where it goes. On GitHub it is public at once, under their account. By e-mail the maintainer sees their e-mail address, and may copy the note into a public issue without their name or address.
+3. Ask whether to send it, change it, or drop it, and which way. Wait for the answer.
+4. If they say yes, let them send it: give them the address the command printed and the file to paste. Post it or e-mail it yourself only if they tell you to and you have a tool that acts as them.
 
 If they say no, drop it. Do not ask again in the same session.
 

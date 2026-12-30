@@ -259,6 +259,48 @@ public class FeedbackTests
     }
 
     [Fact]
+    public void A_long_note_opens_an_empty_message_to_the_project_and_is_pasted()
+    {
+        var report = Sample.Report(new FeedbackRequest("false-alarm", "battery", Note));
+
+        var (url, hasNote) = Feedback.MailUrl(report);
+
+        Assert.False(hasNote);
+        Assert.StartsWith("mailto:hanna.hinn30%2Bwindslop%2Btool@gmail.com?subject=%5BWindslop%5D%20", url);
+        Assert.EndsWith("&body=" + Uri.EscapeDataString(Feedback.MailPlaceholder), url);
+        Assert.True(url.Length <= Feedback.MaxUrlLength);
+    }
+
+    [Fact]
+    public void A_note_that_fits_travels_in_the_message()
+    {
+        var report = Sample.Report(new FeedbackRequest("false-alarm", "battery", Note));
+
+        var (url, hasNote) = Feedback.MailUrl(report, maxLength: 100_000);
+
+        Assert.True(hasNote);
+        Assert.Contains("&body=%23%23%20Windslop%20feedback", url);
+        // Mail programs want CR LF between lines, and never a bare line feed.
+        Assert.Contains("%0D%0A", url);
+        Assert.DoesNotContain("%0A", url.Replace("%0D%0A", ""), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_message_goes_to_the_feedback_address_and_nowhere_else()
+    {
+        var (url, _) = Feedback.MailUrl(Sample.Report(new FeedbackRequest("other", null, "cc=someone@example.com&bcc=other@example.com & to=x")), maxLength: 100_000);
+
+        Assert.Equal("mailto:" + Project.FeedbackEmail, Uri.UnescapeDataString(Feedback.MailTo));
+        // A bare "+" is read as a space by some mail programs, which would send the note to a different address.
+        Assert.DoesNotContain("+", Feedback.MailTo, StringComparison.Ordinal);
+        // The note is one escaped value: nothing in it can add a recipient or a second field.
+        var query = url[(url.IndexOf('?') + 1)..].Split('&');
+        Assert.Equal(2, query.Length);
+        Assert.StartsWith("subject=", query[0]);
+        Assert.StartsWith("body=", query[1]);
+    }
+
+    [Fact]
     public void Every_kind_of_feedback_is_an_option_of_the_issue_form()
     {
         var form = File.ReadAllText(Path.Combine(Repo.Root, ".github", "ISSUE_TEMPLATE", Feedback.IssueTemplate));
@@ -461,6 +503,7 @@ public class SetupTests
         Assert.True(accepted.TermsAccepted);
         Assert.True(accepted.Ready);
         Assert.Equal(Feedback.Kinds, accepted.Kinds);
+        Assert.Equal(Project.FeedbackEmail, accepted.FeedbackEmail);
         Assert.Matches(@"^\d+\.\d+\.\d+", accepted.Version);
     }
 }
