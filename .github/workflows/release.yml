@@ -1,0 +1,74 @@
+name: Release
+
+# Pushing a tag like v0.1.0 builds the downloads and creates a DRAFT release.
+# A maintainer reads the draft and publishes it by hand.
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+*']
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Build release files
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write      # create the draft release
+      id-token: write      # sign the build provenance
+      attestations: write  # store the build provenance
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: The tag matches the version and is on main
+        shell: pwsh
+        run: |
+          $version = (Select-Xml -Path Directory.Build.props -XPath '//Version').Node.InnerText
+          if ($env:TAG -ne "v$version") { throw "Tag $env:TAG does not match version $version in Directory.Build.props." }
+          git merge-base --is-ancestor HEAD origin/main
+          if ($LASTEXITCODE -ne 0) { throw "Tag $env:TAG is not on main." }
+          "VERSION=$version" >> $env:GITHUB_ENV
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Test
+        run: dotnet test Windslop.sln -c Release
+
+      - name: Build the downloads
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          foreach ($rid in 'win-x64', 'win-arm64') {
+            $folder = "publish/Windslop-$env:VERSION-$rid"
+            dotnet publish src/Windslop.App/Windslop.App.csproj -c Release -r $rid --self-contained true -o $folder
+            if ($LASTEXITCODE -ne 0) { throw "Publishing $rid failed." }
+            foreach ($needed in 'Windslop.exe', 'Windslop.Cli.exe', 'wwwroot/index.html', 'LICENSE.txt', 'THIRD-PARTY-NOTICES.md') {
+              if (-not (Test-Path "$folder/$needed")) { throw "$needed is missing from the $rid build." }
+            }
+            if (Test-Path "$folder/wwwroot/dev-scan.json") { throw 'A saved scan must never ship.' }
+            Compress-Archive -Path $folder -DestinationPath "dist/Windslop-$env:VERSION-$rid.zip"
+          }
+          Push-Location dist
+          Get-ChildItem *.zip | ForEach-Object { '{0}  {1}' -f (Get-FileHash $_ -Algorithm SHA256).Hash.ToLower(), $_.Name } | Set-Content SHA256SUMS.txt
+          Get-Content SHA256SUMS.txt
+          Pop-Location
+
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*.zip
+
+      - name: Create the draft release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create $env:TAG (Get-ChildItem dist).FullName --draft --verify-tag --generate-notes --title "Windslop $env:VERSION"
+          if ($LASTEXITCODE -ne 0) { throw 'Creating the draft release failed.' }

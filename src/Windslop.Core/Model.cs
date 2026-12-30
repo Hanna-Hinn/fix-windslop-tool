@@ -90,4 +90,5 @@ public sealed record ScanResult(
     IReadOnlyList<Tile> Tiles,
     IReadOnlyList<CheckResult> Checks,
     Graphs Graphs,
-    IReadOnlyList<InfoGroup>? Device = null);
+    IReadOnlyList<InfoGroup>? Device = null,
+    string? ToolVersion = null);

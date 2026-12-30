@@ -1,0 +1,79 @@
+name: Wrong or unsafe result
+description: A check said something that is not true on your PC, or gave advice that would be risky to follow.
+labels: ["wrong-result"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        These reports matter most: the tool is only useful if people can trust what it says.
+
+        **Before you attach anything, read it.** The raw readings describe your PC. Remove what you do not want to share.
+  - type: input
+    id: check
+    attributes:
+      label: Which check?
+      description: The title shown in the list, for example "Drive encryption" or "Graphics card switching".
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What is wrong with it?
+      options:
+        - It reports a problem that is not there
+        - It misses a problem that is there
+        - The advice would be unsafe or harmful to follow
+        - The explanation is wrong or misleading
+        - It says "Not checked" but should have a result
+        - It should not appear on this kind of PC
+    validations:
+      required: true
+  - type: textarea
+    id: shown
+    attributes:
+      label: What the app showed
+      description: The result, the evidence lines and the advice, as text or a screenshot.
+    validations:
+      required: true
+  - type: textarea
+    id: truth
+    attributes:
+      label: What is actually true, and how you know
+      description: For example what Device Manager, Windows Security or the maker's app shows.
+    validations:
+      required: true
+  - type: textarea
+    id: raw
+    attributes:
+      label: Raw readings for this check
+      description: Turn on "Geek details", open the check, and paste its raw readings after reading them.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Windslop version
+      placeholder: 0.1.0+ff66a3a
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: Windows 11 24H2 (build 26100.2605)
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device
+      description: Maker and model. Many checks behave differently per maker.
+      placeholder: Dell XPS 13 9340 laptop
+    validations:
+      required: true
+  - type: checkboxes
+    id: checked
+    attributes:
+      label: Before you send
+      options:
+        - label: I read everything I attached and removed what I do not want to be public.
+          required: true

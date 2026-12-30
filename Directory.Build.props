@@ -1,0 +1,21 @@
+<Project>
+
+  <!-- Shared by every project. The release workflow refuses a tag that does not match <Version>. -->
+  <PropertyGroup>
+    <Version>0.1.0</Version>
+    <Product>Windslop</Product>
+    <Company>Windslop contributors</Company>
+    <Authors>Hanna-Hinn and contributors</Authors>
+    <Copyright>Copyright (c) 2026 Hanna-Hinn and contributors. MIT License.</Copyright>
+    <RepositoryUrl>https://github.com/Hanna-Hinn/fix-windslop-tool</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <NeutralLanguage>en</NeutralLanguage>
+  </PropertyGroup>
+
+  <!-- On GitHub Actions: reproducible paths in the binaries, and a warning fails the build. -->
+  <PropertyGroup Condition="'$(GITHUB_ACTIONS)' == 'true'">
+    <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+</Project>

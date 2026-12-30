@@ -13,7 +13,7 @@ try
 {
     var result = Scanner.Run(label => Console.Error.WriteLine(label + "..."));
     var json = Scanner.ToJson(result);
-    if (outFile != null) File.WriteAllText(outFile, json);
+    if (outFile != null) ScanOutput.Write(outFile, json, result.Elevated);
     else Console.WriteLine(json);
     return 0;
 }

@@ -57,6 +57,8 @@ public partial class MainWindow : Window
         core.Settings.AreBrowserAcceleratorKeysEnabled = false;
         core.Settings.IsPasswordAutosaveEnabled = false;
         core.Settings.IsGeneralAutofillEnabled = false;
+        // Only local files are ever shown, so the browser component has no address to look up with Microsoft.
+        core.Settings.IsReputationCheckingRequired = false;
 #if !DEBUG
         core.Settings.AreDevToolsEnabled = false;
 #endif

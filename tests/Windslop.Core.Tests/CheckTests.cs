@@ -807,3 +807,121 @@ public class CrossCheckTests
         Assert.Equal(checks[0].Next, result[0].Next);
     }
 }
+
+public class AppVersionTests
+{
+    [Fact]
+    public void The_commit_id_is_cut_to_seven_characters()
+    {
+        Assert.Equal("0.1.0+ff66a3a", AppVersion.Short("0.1.0+ff66a3a0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6"));
+    }
+
+    [Fact]
+    public void A_version_without_a_commit_id_is_kept_as_it_is()
+    {
+        Assert.Equal("1.2.3", AppVersion.Short("1.2.3"));
+        Assert.Equal("1.2.3-beta.1", AppVersion.Short("1.2.3-beta.1"));
+    }
+
+    [Fact]
+    public void A_missing_version_says_so()
+    {
+        Assert.Equal("unknown", AppVersion.Short(null));
+        Assert.Equal("unknown", AppVersion.Short(" "));
+    }
+
+    [Fact]
+    public void The_scanner_reports_a_version()
+    {
+        Assert.Matches(@"^\d+\.\d+\.\d+", Scanner.ToolVersion);
+    }
+}
+
+public sealed class ScanOutputTests : IDisposable
+{
+    readonly string _folder = Directory.CreateTempSubdirectory("windslop-tests-").FullName;
+
+    public void Dispose() => Directory.Delete(_folder, recursive: true);
+
+    [Fact]
+    public void An_elevated_scan_never_replaces_a_file_that_already_exists()
+    {
+        var file = Path.Combine(_folder, "important.txt");
+        File.WriteAllText(file, "keep me");
+
+        Assert.Throws<IOException>(() => ScanOutput.Write(file, "{}", elevated: true));
+        Assert.Equal("keep me", File.ReadAllText(file));
+    }
+
+    [Fact]
+    public void An_elevated_scan_writes_a_new_file()
+    {
+        var file = Path.Combine(_folder, "scan.json");
+
+        ScanOutput.Write(file, "{\"checks\":[]}", elevated: true);
+
+        Assert.Equal("{\"checks\":[]}", File.ReadAllText(file));
+    }
+
+    [Fact]
+    public void A_standard_scan_may_replace_its_own_earlier_result()
+    {
+        var file = Path.Combine(_folder, "scan.json");
+        File.WriteAllText(file, "an older and much longer result");
+
+        ScanOutput.Write(file, "{}", elevated: false);
+
+        Assert.Equal("{}", File.ReadAllText(file));
+    }
+
+    [Fact]
+    public void The_file_has_no_byte_order_mark()
+    {
+        var file = Path.Combine(_folder, "scan.json");
+
+        ScanOutput.Write(file, "{}", elevated: true);
+
+        Assert.Equal([(byte)'{', (byte)'}'], File.ReadAllBytes(file));
+    }
+}
+
+public sealed class CrashLogTests : IDisposable
+{
+    readonly string _folder = Path.Combine(Directory.CreateTempSubdirectory("windslop-tests-").FullName, "logs");
+
+    public void Dispose() => Directory.Delete(Path.GetDirectoryName(_folder)!, recursive: true);
+
+    static Exception Thrown()
+    {
+        try { throw new InvalidOperationException("The scan helper did not start."); }
+        catch (Exception e) { return e; }
+    }
+
+    [Fact]
+    public void A_crash_is_written_to_a_file_named_after_the_time()
+    {
+        var file = CrashLog.Write(Thrown(), _folder, "0.1.0+ff66a3a", new DateTime(2026, 12, 30, 9, 39, 9));
+
+        Assert.Equal(Path.Combine(_folder, "crash-20261230-093909.txt"), file);
+        Assert.True(File.Exists(file));
+    }
+
+    [Fact]
+    public void The_file_holds_the_version_and_the_whole_error()
+    {
+        var file = CrashLog.Write(Thrown(), _folder, "0.1.0+ff66a3a", new DateTime(2026, 12, 30, 9, 39, 9));
+
+        var text = File.ReadAllText(file);
+        Assert.Contains("Windslop 0.1.0+ff66a3a", text);
+        Assert.Contains("System.InvalidOperationException: The scan helper did not start.", text);
+        Assert.Contains(nameof(Thrown), text); // the stack trace
+    }
+
+    [Fact]
+    public void A_folder_that_cannot_be_written_gives_no_file_and_no_second_crash()
+    {
+        var blocked = Path.Combine(_folder, "crash<>|.txt", "logs");
+
+        Assert.Equal("", CrashLog.Write(Thrown(), blocked, "0.1.0", new DateTime(2026, 12, 30)));
+    }
+}

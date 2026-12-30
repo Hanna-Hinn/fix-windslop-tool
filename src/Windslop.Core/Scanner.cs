@@ -17,6 +17,8 @@ public static class Scanner
 
     public static string ToJson(ScanResult result) => JsonSerializer.Serialize(result, Json);
 
+    public static string ToolVersion => AppVersion.Current;
+
     public static ScanResult Run(Action<string>? progress = null)
     {
         var clock = Stopwatch.StartNew();
@@ -123,7 +125,7 @@ public static class Scanner
 
         var machine = Machine(memory, graphics);
         var deviceInfo = devices == null ? null : Devices.Info(devices, machine, graphics, disk, now);
-        return new ScanResult(now, elevated, Math.Round(clock.Elapsed.TotalSeconds, 1), machine, Tiles(ordered, shutdowns, battery, memory, disk, now), ordered, graphs, deviceInfo);
+        return new ScanResult(now, elevated, Math.Round(clock.Elapsed.TotalSeconds, 1), machine, Tiles(ordered, shutdowns, battery, memory, disk, now), ordered, graphs, deviceInfo, ToolVersion);
     }
 
     sealed record Box<T>(T Value);

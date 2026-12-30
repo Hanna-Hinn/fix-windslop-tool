@@ -172,6 +172,7 @@ function metaStrip(s) {
     `took ${num(s.durationSeconds, 1)} s`,
     m.build ? `build ${m.build}` : '',
     m.bios ? `BIOS ${m.bios}` : '',
+    s.toolVersion ? `Windslop ${s.toolVersion}` : '',
     'sources: System and Application event logs, CIM/WMI, powercfg, PnP device tree, registry (read)',
   ].filter(Boolean).join(' · ') });
 }

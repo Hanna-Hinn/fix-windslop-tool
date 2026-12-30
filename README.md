@@ -1,5 +1,8 @@
 # fix-windslop-tool
 
+[![CI](https://github.com/Hanna-Hinn/fix-windslop-tool/actions/workflows/ci.yml/badge.svg)](https://github.com/Hanna-Hinn/fix-windslop-tool/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 A tool to clear Windows slop, improve performance and extend the life of the machine, without breaking it. It is meant to work on any Windows PC.
 
 "Windslop" is a working name.
@@ -9,6 +12,27 @@ A tool to clear Windows slop, improve performance and extend the life of the mac
 Step 1 is built: **observe and check**. The app scans the PC, lists what it found in plain language, draws graphs, and shows the raw evidence when "Geek details" is on.
 
 The scan is read-only. It changes no setting, service, driver or file on the PC. Fixes come in a later step, each one opt-in and reversible.
+
+This is early software (version 0.x). So far it has been run on few PCs, so a result can be wrong on hardware it has not met. If it is, please [report it](#help-make-it-better).
+
+## What it promises
+
+- **It only looks.** A scan changes nothing on the PC.
+- **Nothing leaves the PC.** Windslop's own code has no telemetry, no update check and no network calls. A scan result or crash file is only shared if you share it.
+- **It does not guess.** When something cannot be read, the result says "Not checked". Every result shows its evidence and how sure it is.
+- **It asks before it gets more rights.** The window runs as a standard user. "Scan as administrator" starts one small helper through the normal Windows permission prompt.
+
+## Get it
+
+Releases are on the [Releases page](https://github.com/Hanna-Hinn/fix-windslop-tool/releases) once the first one is published.
+
+1. Download `Windslop-<version>-win-x64.zip` (most PCs) or `Windslop-<version>-win-arm64.zip` (ARM PCs, such as Snapdragon laptops).
+2. Unzip it anywhere and start `Windslop.exe`. Nothing is installed, and .NET does not have to be installed.
+3. To remove it, delete the folder. The app also keeps a small cache and any crash files in `%LOCALAPPDATA%\Windslop`.
+
+Needs Windows 10 or 11 with the WebView2 Runtime, which Windows 11 includes. So far it has only been run on Windows 11 on x64. Windows 10 and the ARM download are built but untested: reports are welcome.
+
+The files are not code-signed yet, so Windows SmartScreen may show a warning the first time. Each release lists SHA-256 checksums and has a build provenance attestation. [SECURITY.md](SECURITY.md) shows how to check it.
 
 ### What the scan checks
 
@@ -78,7 +102,8 @@ Needs the .NET 10 SDK on Windows. The app also needs the WebView2 Runtime, which
 
 ```
 dotnet build Windslop.sln
-dotnet test tests/Windslop.Core.Tests
+dotnet test Windslop.sln
+dotnet format Windslop.sln --verify-no-changes
 dotnet run --project src/Windslop.App
 dotnet run --project src/Windslop.Cli -- --out scan.json
 ```
@@ -100,3 +125,27 @@ The UI also opens in a normal browser for layout work: serve `src/Windslop.App/w
 - Nothing is hard-coded to one machine or one brand.
 - A check says how sure it is. When something could not be read, the result is "Not checked", never a guess.
 - Text from the PC (service, program and driver names) is shown as text, never as HTML.
+
+[CONTRIBUTING.md](CONTRIBUTING.md) has the full list and the steps for adding a check.
+
+## Help make it better
+
+- **Something broke, or a result is wrong on your PC:** [open an issue](https://github.com/Hanna-Hinn/fix-windslop-tool/issues/new/choose). Reports of wrong or unsafe results are the most useful ones.
+- **Send a change:** fork, branch, pull request. Nobody pushes to `main` directly, and the "Build and test" check has to pass. See [CONTRIBUTING.md](CONTRIBUTING.md).
+- **Security problem:** report it privately, as described in [SECURITY.md](SECURITY.md).
+
+A saved scan, a screenshot or a crash file describes a real PC. Read it before you attach it anywhere.
+
+Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Releases
+
+Maintainers: set `<Version>` in `Directory.Build.props`, update `CHANGELOG.md`, merge to `main`, then push a tag such as `v0.1.0`. The release workflow tests, builds both downloads, attaches checksums and a provenance attestation, and creates a draft release to review and publish by hand.
+
+The branch rules for `main` are kept in [.github/rulesets/main.json](.github/rulesets/main.json).
+
+## Licence
+
+[MIT](LICENSE). The components the app ships with are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+The software is provided as it is, without warranty. It reports what it finds and suggests what to do. You decide what to change on your PC.
