@@ -97,6 +97,39 @@ jobs:
 
   # The setup program people download: built here the same way as for a release, then installed, run, updated over
   # itself and removed on this runner. The file is kept with the run for a week so a pull request can be tried out.
+      # The release script only runs when a release is made, which is the worst moment to find out it broke.
+      # Here it works on a copy in a scratch folder: nothing in the repository is changed.
+      - name: Release script
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP 'release-script'
+          New-Item -ItemType Directory -Force $root | Out-Null
+          Copy-Item Directory.Build.props $root
+          "# Changelog`n`n## Unreleased`n`n### Added`n`n- A new thing.`n`n## 0.0.1 - 2026-01-01`n`n- The first thing.`n" | Set-Content (Join-Path $root 'CHANGELOG.md') -NoNewline
+
+          ./scripts/release.ps1 -Version 99.0.0 -Date 2030-01-02 -Root $root
+          $version = (Select-Xml -Path (Join-Path $root 'Directory.Build.props') -XPath '//Version').Node.InnerText
+          if ($version -ne '99.0.0') { throw "The version was not set: $version" }
+          $changelog = Get-Content (Join-Path $root 'CHANGELOG.md') -Raw
+          if ($changelog -notmatch '(?s)^# Changelog\s+## Unreleased\s+## 99\.0\.0 - 2030-01-02\s+### Added\s+- A new thing\.\s+## 0\.0\.1 - 2026-01-01\s+- The first thing\.\s*$') { throw "The changelog came out wrong:`n$changelog" }
+
+          $notes = (./scripts/release.ps1 -Notes -Root $root) -join "`n"
+          if ($notes -ne "### Added`n`n- A new thing.") { throw "The release notes came out wrong:`n$notes" }
+
+          $tag = ./scripts/release.ps1 -NextTag -ExistingTags v0.1.0, v98.7.6, not-a-version -Root $root
+          if ($tag -ne 'v99.0.0') { throw "A new version should be tagged v99.0.0, not '$tag'." }
+          foreach ($existing in 'v99.0.0', 'v100.0.0') {
+            if (./scripts/release.ps1 -NextTag -ExistingTags $existing -Root $root) { throw "With $existing already there, nothing should be tagged." }
+          }
+
+          # What must be refused: a version that is not higher, and a release with nothing in it.
+          foreach ($refused in '99.0.0', '1.2', '100.0.0') {
+            $failed = $false
+            try { ./scripts/release.ps1 -Version $refused -Root $root } catch { $failed = $true }
+            if (-not $failed) { throw "Version $refused should have been refused." }
+          }
+          'The release script works.'
+
   installer:
     name: Installer
     runs-on: windows-latest

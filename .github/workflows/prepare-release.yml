@@ -1,0 +1,62 @@
+name: Prepare a release
+
+# Started by hand: Actions, "Prepare a release", "Run workflow", and the new version number.
+# It sets the version and moves the "Unreleased" part of the changelog under that version, on a new branch
+# release/v<version>, and stops there. It does not open or merge a pull request: a maintainer opens it from the
+# link in the run's summary, so the usual checks run on it and merging stays a person's decision.
+# Merging that pull request is what starts the release: see tag-release.yml.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The new version, such as 0.2.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency: prepare-release
+
+jobs:
+  prepare:
+    name: Prepare the release branch
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # push the release branch
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      # The only job that keeps the token after checkout: it pushes the branch it prepared, and runs no build and no code from a pull request.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set the version and the changelog
+        shell: pwsh
+        run: |
+          if ($env:VERSION -notmatch '^\d+\.\d+\.\d+$') { throw "The version ($env:VERSION) is not of the form 1.2.3." }
+          ./scripts/release.ps1 -Version $env:VERSION
+
+      - name: Push the release branch
+        shell: pwsh
+        run: |
+          $branch = "release/v$env:VERSION"
+          git ls-remote --exit-code --heads origin $branch | Out-Null
+          if ($LASTEXITCODE -eq 0) { throw "The branch $branch already exists. Delete it, or open its pull request." }
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c $branch
+          git commit -am "Release $env:VERSION"
+          if ($LASTEXITCODE -ne 0) { throw 'Nothing was committed.' }
+          git push origin $branch
+          if ($LASTEXITCODE -ne 0) { throw "Pushing $branch failed." }
+
+          $link = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/compare/main...$($branch)?quick_pull=1&title=Release+$env:VERSION"
+          @"
+          ## Version $env:VERSION is prepared
+
+          1. [Open the pull request]($link) and check the changelog in it.
+          2. Merge it when its checks have passed. That tags the commit ``v$env:VERSION`` and builds a **draft** release.
+          3. Read the draft under Releases and publish it. Installed copies are offered the update only after that.
+          "@ >> $env:GITHUB_STEP_SUMMARY

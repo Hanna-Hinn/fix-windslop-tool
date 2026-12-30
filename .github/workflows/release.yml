@@ -1,10 +1,15 @@
 name: Release
 
-# Pushing a tag like v0.1.0 builds the downloads and creates a DRAFT release.
-# A maintainer reads the draft and publishes it by hand.
+# Builds the downloads for a tag like v0.2.0 and creates a DRAFT release.
+# A maintainer reads the draft and publishes it by hand: installed copies are offered an update only once it is
+# published, so that last step stays with a person.
+# It is started by tag-release.yml when a new version number reaches main. It also runs for a tag pushed by hand,
+# and can be started by hand for an existing tag (Actions, Release, Run workflow, pick the tag); on anything
+# that is not the tag of the version, the first step stops it.
 on:
   push:
     tags: ['v[0-9]+.[0-9]+.[0-9]+*']
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -34,6 +39,9 @@ jobs:
           git merge-base --is-ancestor HEAD origin/main
           if ($LASTEXITCODE -ne 0) { throw "Tag $env:TAG is not on main." }
           "VERSION=$version" >> $env:GITHUB_ENV
+          # The release notes are this version's part of the changelog, written for people who use the app.
+          # Asked for here, so a version without one stops before anything is built.
+          ./scripts/release.ps1 -Notes | Set-Content -Encoding utf8 (Join-Path $env:RUNNER_TEMP 'release-notes.md')
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
@@ -59,5 +67,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create $env:TAG (Get-ChildItem dist).FullName --draft --verify-tag --generate-notes --title "Windslop $env:VERSION"
+          # The notes start with this version's part of the changelog (written in the first step). GitHub's list of
+          # merged pull requests follows it.
+          gh release create $env:TAG (Get-ChildItem dist).FullName --draft --verify-tag --notes-file (Join-Path $env:RUNNER_TEMP 'release-notes.md') --generate-notes --title "Windslop $env:VERSION"
           if ($LASTEXITCODE -ne 0) { throw 'Creating the draft release failed.' }
