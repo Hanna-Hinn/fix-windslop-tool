@@ -203,6 +203,47 @@ public sealed class UpdateFileTests : IDisposable
     }
 
     [Fact]
+    public void A_setup_program_that_has_run_is_removed_and_its_folder_with_it()
+    {
+        var updates = Path.Combine(_folder, "Windslop", "updates");
+        Directory.CreateDirectory(updates);
+        File.WriteAllText(Path.Combine(updates, "Windslop-0.2.1-win-x64-setup.exe"), "the setup program");
+        File.WriteAllText(Path.Combine(updates, "Windslop-0.2.2-win-x64-setup.exe.part"), "half of a download");
+        File.WriteAllText(Settings_, "{}");
+
+        Assert.True(Updates.ClearDownloads(updates));
+
+        Assert.False(Directory.Exists(updates));
+        Assert.True(File.Exists(Settings_)); // nothing next to the download folder is touched
+    }
+
+    [Fact]
+    public void A_setup_program_that_is_still_running_stays_and_is_removed_at_the_next_try()
+    {
+        var updates = Path.Combine(_folder, "Windslop", "updates");
+        Directory.CreateDirectory(updates);
+        var setup = Path.Combine(updates, "Windslop-0.2.1-win-x64-setup.exe");
+        File.WriteAllText(setup, "the setup program");
+
+        // Windows refuses to delete a program while it runs, the same way it refuses for a file that is held open.
+        using (File.Open(setup, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Assert.False(Updates.ClearDownloads(updates));
+            Assert.True(File.Exists(setup));
+        }
+
+        Assert.True(Updates.ClearDownloads(updates));
+        Assert.False(Directory.Exists(updates));
+    }
+
+    [Fact]
+    public void No_download_folder_means_there_is_nothing_to_remove()
+    {
+        Assert.True(Updates.ClearDownloads(Path.Combine(_folder, "Windslop", "updates")));
+        Assert.True(Directory.Exists(_folder));
+    }
+
+    [Fact]
     public void Nobody_is_checked_for_updates_before_they_answered()
     {
         Assert.Null(SettingsFile.Load(Settings_).AutoUpdateCheck);

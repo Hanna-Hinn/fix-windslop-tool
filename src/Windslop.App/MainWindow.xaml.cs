@@ -42,6 +42,7 @@ public partial class MainWindow : Window
         if (_options.Height is int h) Height = h;
         SourceInitialized += (_, _) => UseDarkTitleBar();
         Loaded += async (_, _) => await StartAsync();
+        Loaded += async (_, _) => await ClearUpdateDownloadsAsync();
     }
 
     async Task StartAsync()
@@ -207,10 +208,9 @@ public partial class MainWindow : Window
         _updating = true;
         try
         {
-            var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Windslop", "updates");
             PostUpdate("downloading", release.Version, percent: 0);
             var progress = new Progress<int>(percent => PostUpdate("downloading", release.Version, percent: percent));
-            var (file, checksum) = await _updates.DownloadAsync(release, RuntimeInformation.ProcessArchitecture, folder, progress);
+            var (file, checksum) = await _updates.DownloadAsync(release, RuntimeInformation.ProcessArchitecture, Updates.DownloadFolder, progress);
 
             using var held = Updates.OpenVerified(file, checksum) ?? throw new UpdateException("The downloaded file changed before it could be started. It was not run.");
             using var setup = Process.Start(new ProcessStartInfo(file) { Arguments = "/SILENT /NORESTART /RELAUNCH=1", UseShellExecute = true });
@@ -221,6 +221,21 @@ public partial class MainWindow : Window
         catch (UpdateException e) { PostUpdate("failed", release.Version, message: e.Message); }
         catch (Exception e) when (e is Win32Exception or InvalidOperationException) { PostUpdate("failed", release.Version, message: "The setup program could not be started. Nothing was installed."); }
         finally { _updating = false; }
+    }
+
+    /// <summary>
+    /// A setup program this app downloaded has done its work once the app is running again, so it is removed at start
+    /// instead of staying on the disk until the next update. Right after an update the setup program may still be
+    /// closing, and Windows does not delete a program that runs: a few more tries cover that, and whatever is left
+    /// goes at the next start. Nothing is removed while this window is downloading or starting a setup program itself.
+    /// </summary>
+    async Task ClearUpdateDownloadsAsync()
+    {
+        for (var tries = 0; tries < 8; tries++)
+        {
+            if (!_updating && Updates.ClearDownloads(Updates.DownloadFolder)) return;
+            await Task.Delay(TimeSpan.FromSeconds(4));
+        }
     }
 
     /// <summary>No scan before the terms are accepted. The page asks first; this is the same rule on the side that scans.</summary>

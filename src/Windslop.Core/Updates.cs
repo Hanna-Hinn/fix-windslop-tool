@@ -111,6 +111,31 @@ public static partial class Updates
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 
+    /// <summary>Where the app keeps a downloaded setup program until it has run.</summary>
+    public static string DownloadFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Windslop", "updates");
+
+    /// <summary>
+    /// Removes what an earlier update left in the download folder: the setup program, or part of one, and then the
+    /// empty folder. True when nothing is left. A file that is still in use stays, as a setup program does while it
+    /// finishes, and the answer is false: the caller may try again.
+    /// </summary>
+    public static bool ClearDownloads(string folder)
+    {
+        try
+        {
+            if (!Directory.Exists(folder)) return true;
+            var left = false;
+            foreach (var file in Directory.EnumerateFiles(folder))
+            {
+                try { File.Delete(file); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { left = true; }
+            }
+            if (!left) Directory.Delete(folder);
+            return !left;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+    }
+
     /// <summary>An automatic check runs at most once a day, and only when the person switched it on.</summary>
     public static bool Due(Settings settings, DateTime now) =>
         settings.AutoUpdateCheck == true && (settings.LastUpdateCheck is not DateTime last || now - last >= TimeSpan.FromHours(24) || last > now);
