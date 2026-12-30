@@ -186,15 +186,15 @@ public static class Hardware
     {
         const string whea = "Microsoft-Windows-WHEA-Logger";
         var all = EventLogs.Query("System", EventLogs.Filter([whea], [], days: 90));
-        var fatal = EventLogs.Query("System", EventLogs.Filter([whea], [], days: 90, maxLevel: 2)).Count;
+        var fatal = EventLogs.Count("System", EventLogs.Filter([whea], [], days: 90, maxLevel: 2));
         // Kernel-Processor-Power 37: the firmware capped the processor's speed, usually for heat or a power limit.
-        var throttled = EventLogs.Query("System", EventLogs.Filter(["Microsoft-Windows-Kernel-Processor-Power"], [37], days: 30)).Count;
+        var throttled = EventLogs.Count("System", EventLogs.Filter(["Microsoft-Windows-Kernel-Processor-Power"], [37], days: 30));
         var tpm = EventLogs.Query("System", EventLogs.Filter(["TPM"], [], days: 30, maxLevel: 2));
         var wakes = EventLogs.Query("System", EventLogs.Filter(["Microsoft-Windows-Power-Troubleshooter"], [1], days: 30)).Select(e => e.Time)
             .Concat(EventLogs.Query("System", EventLogs.Filter(["Microsoft-Windows-Kernel-Power"], [107], days: 30)).Select(e => e.Time)).ToList();
         var afterWake = tpm.Count(e => wakes.Any(w => e.Time >= w.AddSeconds(-30) && e.Time <= w.AddMinutes(2)));
         // MemoryDiagnostics-Results 1102 and 1202: the Windows memory test found errors.
-        var memory = EventLogs.Query("System", EventLogs.Filter(["Microsoft-Windows-MemoryDiagnostics-Results"], [1102, 1202])).Count;
+        var memory = EventLogs.Count("System", EventLogs.Filter(["Microsoft-Windows-MemoryDiagnostics-Results"], [1102, 1202]));
         return new HardwareFacts(fatal, Math.Max(0, all.Count - fatal), all.Count > 0 ? all.Max(e => e.Time) : null, throttled, tpm.Count, afterWake, memory);
     }
 

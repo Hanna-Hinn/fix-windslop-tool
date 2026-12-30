@@ -14,6 +14,11 @@ Changes that matter to people using the app. The format follows [Keep a Changelo
 ### Changed
 
 - The terms of use are now version 2, because of the update check: the app asks you to accept them again before the next scan. "Nothing is sent anywhere" became "nothing about your PC is sent anywhere": looking for a new version is the one time the app goes online, and only when you ask or switched it on.
+- The scan is several times faster: about 4 seconds instead of 16 to 20 on the laptop it was measured on. The parts of the scan that only wait for Windows to answer now run side by side, a few at a time, after the processor has been measured on its own. The result lists the same checks in the same order.
+
+### Fixed
+
+- "Used about X% of the processor during the scan" was too high, about four times too high on a PC with a few hundred processes. The scan read each program's processor time in a slow loop that ran for seconds after the measuring pause, and then divided by the length of the pause alone. The figures now match what Windows' own counter shows.
 
 ### Security
 

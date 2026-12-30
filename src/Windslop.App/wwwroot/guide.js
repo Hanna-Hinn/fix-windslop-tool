@@ -122,7 +122,7 @@ export function createGuide({ send, onStart }) {
       })),
       h('div', { class: 'link-row' },
         h('button', { type: 'button', class: 'btn', onclick: () => send({ type: 'hello' }), text: 'Check again' }),
-        h('span', { class: 'muted', text: view.app?.ready === false ? 'Something needed is missing. Install it, then check again.' : 'The scan takes about 20 seconds and changes nothing.' })),
+        h('span', { class: 'muted', text: view.app?.ready === false ? 'Something needed is missing. Install it, then check again.' : 'The scan usually takes a few seconds and changes nothing.' })),
       // The app reports "updates" only where it can look for one; a plain browser during development has none.
       view.app?.updates ? h('div', { class: 'choice' },
         h('h4', { text: 'New versions' }),

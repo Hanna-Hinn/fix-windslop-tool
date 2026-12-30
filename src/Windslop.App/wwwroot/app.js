@@ -92,7 +92,7 @@ function render() {
   hideTip();
   if (!s) {
     main.replaceChildren(state.busy
-      ? h('div', { class: 'empty' }, h('h2', { text: 'Scanning this PC' }), h('p', { text: 'Reading logs and settings takes about 20 seconds. Nothing is changed.' }))
+      ? h('div', { class: 'empty' }, h('h2', { text: 'Scanning this PC' }), h('p', { text: 'Reading logs and settings usually takes a few seconds. Nothing is changed.' }))
       : h('div', { class: 'empty' }, h('h2', { text: 'No scan yet' }), h('p', { text: 'The first scan starts after the welcome steps. Nothing has been read or changed.' })));
     return;
   }

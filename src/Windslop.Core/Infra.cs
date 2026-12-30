@@ -95,6 +95,9 @@ public static class EventLogs
         return n;
     }
 
+    /// <summary>How many events match, up to a limit. Reads only the headers, so it is much cheaper than <see cref="Query"/>.</summary>
+    public static int Count(string log, string xpath, int max = 4000) => Scan(log, xpath, max, (_, _, _, _) => { });
+
     /// <summary>The text of the newest event from one source and id, squeezed onto one line. Empty when Windows cannot format it.</summary>
     public static string Message(string log, string provider, int id, int maxLength = 240)
     {
@@ -218,7 +221,7 @@ public static class Reg
 
 public static class Files
 {
-    static readonly Dictionary<string, string> CompanyCache = new(StringComparer.OrdinalIgnoreCase);
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> CompanyCache = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Pulls the executable path out of a service or Run-key command line.</summary>
     public static string ExePath(string commandLine)
@@ -251,14 +254,11 @@ public static class Files
     public static string Company(string path)
     {
         if (string.IsNullOrWhiteSpace(path)) return "";
-        lock (CompanyCache)
+        return CompanyCache.GetOrAdd(path, static p =>
         {
-            if (CompanyCache.TryGetValue(path, out var cached)) return cached;
-            var company = "";
-            try { if (File.Exists(path)) company = FileVersionInfo.GetVersionInfo(path).CompanyName?.Trim() ?? ""; }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { }
-            return CompanyCache[path] = company;
-        }
+            try { return File.Exists(p) ? FileVersionInfo.GetVersionInfo(p).CompanyName?.Trim() ?? "" : ""; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { return ""; }
+        });
     }
 
     public static bool IsMicrosoft(string company) => company.Contains("Microsoft", StringComparison.OrdinalIgnoreCase);

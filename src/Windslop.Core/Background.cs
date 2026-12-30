@@ -37,8 +37,8 @@ public static class Background
             .Select(r => new DriverInfo(r.Str("Name"), Files.Company(Files.DriverPath(r.Str("PathName"))), r.Str("StartMode") is "Boot" or "System"))
             .Where(d => d.Company != "" && !Files.IsMicrosoft(d.Company)).ToList();
 
-        var boots = EventLogs.Query("System", EventLogs.Filter(["Microsoft-Windows-Kernel-General"], [12], days: 60)).Count;
-        var clean = EventLogs.Query("System", EventLogs.Filter(["Microsoft-Windows-Kernel-General"], [13], days: 60)).Count;
+        var boots = EventLogs.Count("System", EventLogs.Filter(["Microsoft-Windows-Kernel-General"], [12], days: 60));
+        var clean = EventLogs.Count("System", EventLogs.Filter(["Microsoft-Windows-Kernel-General"], [13], days: 60));
         var crashes = EventLogs.Query("System", EventLogs.Filter(["Service Control Manager"], [7034], days: 30))
             .GroupBy(e => e.Get("param1")).Where(g => g.Key != "")
             .Select(g => new ServiceCrash(g.Key, g.Count())).OrderByDescending(c => c.Count).ToList();

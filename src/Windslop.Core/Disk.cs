@@ -12,6 +12,8 @@ public static class Disk
 {
     public static DiskFacts Probe()
     {
+        // Adding up the temp folder is the slow part, so it runs while the other questions are asked.
+        var temp = Task.Run(() => FolderSize(Path.GetTempPath(), 2500));
         var system = Path.GetPathRoot(Environment.GetFolderPath(Environment.SpecialFolder.Windows)) ?? @"C:\";
         var volumes = new List<VolumeInfo>();
         foreach (var d in DriveInfo.GetDrives())
@@ -30,8 +32,8 @@ public static class Disk
                 (int)r.Dbl("HealthStatus") switch { 0 => "Healthy", 1 => "Warning", 2 => "Unhealthy", _ => "Unknown" }))
             .ToList();
 
-        var errors = EventLogs.Query("System", EventLogs.Filter(["disk", "Ntfs", "Microsoft-Windows-Ntfs", "stornvme", "storahci"], [], days: 90, maxLevel: 2)).Count;
-        var (tempBytes, complete) = FolderSize(Path.GetTempPath(), 2500);
+        var errors = EventLogs.Count("System", EventLogs.Filter(["disk", "Ntfs", "Microsoft-Windows-Ntfs", "stornvme", "storahci"], [], days: 90, maxLevel: 2));
+        var (tempBytes, complete) = temp.GetAwaiter().GetResult();
         return new DiskFacts(volumes, disks, errors, tempBytes, complete);
     }
 
@@ -156,7 +158,7 @@ public static class Elevated
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
 
         // Security log 4625: a sign-in that failed.
-        var failedSignIns = EventLogs.Query("Security", EventLogs.Filter([], [4625], days: 30), max: 5000).Count;
+        var failedSignIns = EventLogs.Count("Security", EventLogs.Filter([], [4625], days: 30), max: 5000);
         evidence.Add(failedSignIns == 0 ? "No failed sign-in attempts in 30 days." : $"{Fmt.Plural(failedSignIns, "failed sign-in attempt", "failed sign-in attempts")} in 30 days.");
         if (failedSignIns >= 50) severity = Severity.Warning;
         raw.Add($"Security 4625 (30 d): {failedSignIns}");
