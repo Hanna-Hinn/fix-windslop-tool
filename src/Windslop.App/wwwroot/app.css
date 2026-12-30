@@ -346,6 +346,16 @@ dialog.sheet.first::backdrop { background: var(--ground); }
 .terms ul { margin: 0 0 8px; padding-left: 18px; list-style: disc; display: flex; flex-direction: column; gap: 6px; }
 .terms code { font-family: var(--mono); font-size: 12.5px; }
 .accepted { padding: 10px 14px; border-radius: 10px; background: var(--ok-chip); color: var(--ok); font-weight: 600; }
+.choice { display: flex; flex-direction: column; gap: 6px; padding-top: 16px; border-top: 1px solid var(--line); }
+.choice h4 { font-size: 14px; font-weight: 700; }
+.choice .muted { max-width: 72ch; }
+
+/* Updates: one line in the footer, and a bar under the header only when there is something to say. */
+.updates { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.update-note { flex-wrap: wrap; justify-content: space-between; }
+.update-text { display: flex; flex-direction: column; gap: 4px; flex: 1 1 320px; min-width: 0; }
+.update-text .muted { max-width: 80ch; }
+.update-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-left: auto; }
 
 /* Feedback: the form on the left, the whole note on the right; stacked when there is no room. */
 .fb-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }

@@ -486,3 +486,8 @@ src/Windslop.App/wwwroot/dev-scan.json
 
 # Screenshots taken while checking the UI.
 .playwright-mcp/
+
+# What scripts/package.ps1 writes, and the installer compiler it can fetch.
+/dist/
+/publish/
+/.tools/

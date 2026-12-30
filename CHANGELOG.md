@@ -4,13 +4,26 @@ Changes that matter to people using the app. The format follows [Keep a Changelo
 
 ## Unreleased
 
+### Added
+
+- A setup program (`Windslop-<version>-win-x64-setup.exe`, and one for ARM64): it installs the app for all users or only for you, adds it to the Start menu, and removes it again under "Installed apps". The zip download stays.
+- An app icon, on the program, its window, its shortcuts and the setup program.
+- "Check for updates" at the bottom of the window. When a newer release exists, "Install it" downloads its setup program, compares it with the published checksum, and starts it; the app closes and starts again. A copy from the zip shows the download page instead.
+- A choice in the last welcome step: "Look for a new version each time Windslop starts". It is off unless you tick it, and then looks at most once a day.
+
 ### Changed
 
+- The terms of use are now version 2, because of the update check: the app asks you to accept them again before the next scan. "Nothing is sent anywhere" became "nothing about your PC is sent anywhere": looking for a new version is the one time the app goes online, and only when you ask or switched it on.
 - The scan is several times faster: about 4 seconds instead of 16 to 20 on the laptop it was measured on. The parts of the scan that only wait for Windows to answer now run side by side, a few at a time, after the processor has been measured on its own. The result lists the same checks in the same order.
 
 ### Fixed
 
 - "Used about X% of the processor during the scan" was too high, about four times too high on a PC with a few hundred processes. The scan read each program's processor time in a slow loop that ran for seconds after the measuring pause, and then divided by the length of the pause alone. The figures now match what Windows' own counter shows.
+
+### Security
+
+- A setup program is accepted only from this project's release of that exact version on GitHub, and is started only when it matches the release's SHA-256 checksum. The file is held open from the check to the start.
+- Installed for all users, the app is in Program Files, where a standard-user process cannot replace the helper that "Scan as administrator" starts.
 
 ## 0.1.0 - 2026-12-30
 

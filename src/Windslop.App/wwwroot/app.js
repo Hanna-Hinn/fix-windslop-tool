@@ -5,6 +5,7 @@
 import { $, clamp, h, hideTip, readSetting, saveSetting, svgIcon } from './dom.js';
 import { createGuide } from './guide.js';
 import { createFeedback } from './feedback.js';
+import { createUpdates } from './updates.js';
 
 const host = window.chrome?.webview ?? null;
 const params = new URLSearchParams(location.search);
@@ -523,6 +524,7 @@ function onMessage(message) {
       const firstReport = !state.app;
       state.app = message.state;
       feedback.setKinds(message.state?.kinds);
+      updates.setApp(message.state);
       guide.update(message.state, message.terms);
       if (!firstReport) break;
       // First start, or the terms changed: the welcome steps. Otherwise straight to the scan, as before.
@@ -532,6 +534,9 @@ function onMessage(message) {
     }
     case 'feedback':
       feedback.onReply(message);
+      break;
+    case 'update':
+      updates.onMessage(message);
       break;
     case 'progress':
       if (state.busy) setStatus(`${message.label}…`, 'busy');
@@ -562,6 +567,7 @@ function onMessage(message) {
 
 const guide = createGuide({ send, onStart: () => startScan(false) });
 const feedback = createFeedback({ send, getScan: () => state.scan });
+const updates = createUpdates({ send });
 
 host?.addEventListener('message', (e) => onMessage(e.data));
 $('scan').addEventListener('click', () => startScan(false));

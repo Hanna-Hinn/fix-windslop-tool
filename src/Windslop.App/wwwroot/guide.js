@@ -10,7 +10,7 @@ const LINK_LABEL = { webview2: "Open Microsoft's download page" };
 
 const PROMISES = [
   ['It only looks.', 'A scan changes nothing on this PC: no setting, service, driver or file.'],
-  ['Nothing leaves the PC.', 'No telemetry, no update check, no network calls. Feedback is text that you read and post yourself.'],
+  ['Nothing about this PC leaves it.', 'No telemetry. Feedback is text that you read and post yourself. The app goes online for one thing only: to look for a new version, when you ask it to or after you switched that on.'],
   ['It does not guess.', 'What cannot be read is shown as "Not checked". Every result shows its evidence and how sure it is.'],
   ['It asks before it gets more rights.', 'The window runs as a standard user. "Scan as administrator" goes through the normal Windows prompt.'],
 ];
@@ -123,6 +123,13 @@ export function createGuide({ send, onStart }) {
       h('div', { class: 'link-row' },
         h('button', { type: 'button', class: 'btn', onclick: () => send({ type: 'hello' }), text: 'Check again' }),
         h('span', { class: 'muted', text: view.app?.ready === false ? 'Something needed is missing. Install it, then check again.' : 'The scan usually takes a few seconds and changes nothing.' })),
+      // The app reports "updates" only where it can look for one; a plain browser during development has none.
+      view.app?.updates ? h('div', { class: 'choice' },
+        h('h4', { text: 'New versions' }),
+        h('label', { class: 'tick' },
+          h('input', { type: 'checkbox', id: 'guide-updates', checked: view.app.updates.auto === true, onchange: (e) => send({ type: 'update', action: 'auto', on: e.target.checked }) }),
+          h('span', { text: 'Look for a new version each time Windslop starts.' })),
+        h('p', { class: 'muted', text: 'Off unless you tick it. Looking asks GitHub, where the releases are published, for the newest version, at most once a day. That shows GitHub your internet address, like any web page you open, and the Windslop version you have. Nothing from a scan and nothing else about this PC is sent. Nothing is installed without a second click. You can also leave this off and use "Check for updates" at the bottom of the window.' })) : null,
     ];
   }
 
