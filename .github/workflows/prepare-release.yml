@@ -38,8 +38,20 @@ jobs:
       - name: Set the version and the changelog
         shell: pwsh
         run: |
-          if ($env:ASKED -notmatch '^(auto|patch|minor|major|\d+\.\d+\.\d+)$') { throw "The version ($env:ASKED) is not auto, patch, minor, major or of the form 1.2.3." }
-          ./scripts/release.ps1 -Version $env:ASKED
+          # A refusal is an answer, not a breakdown: say it in words on the run's page, not as a script error.
+          try {
+            if ($env:ASKED -notmatch '^(auto|patch|minor|major|\d+\.\d+\.\d+)$') { throw "The version ($env:ASKED) is not auto, patch, minor, major or of the form 1.2.3." }
+            ./scripts/release.ps1 -Version $env:ASKED
+          }
+          catch {
+            $why = $_.Exception.Message
+            $next = if ($why -like 'Nothing is listed*') {
+              'A release is made of the lines under "Unreleased" in CHANGELOG.md. Every pull request that changes what people see or get adds its line there. Merge such a change first, then start this again.'
+            } else { 'Nothing was changed. Correct the version and start this again.' }
+            "## No release was prepared`n`n**$why**`n`n$next" >> $env:GITHUB_STEP_SUMMARY
+            "::error title=No release was prepared::$why $next"
+            exit 1
+          }
           # Later steps use the number the script settled on.
           $version = (Select-Xml -Path Directory.Build.props -XPath '//Version').Node.InnerText
           if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Unexpected version: $version" }

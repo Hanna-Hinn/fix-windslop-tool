@@ -4,6 +4,10 @@ Changes that matter to people using the app. The format follows [Keep a Changelo
 
 ## Unreleased
 
+### Changed
+
+- Nothing in the app itself. This is the first release that is tested, built and published by the release workflows without a manual step, and the first that an installed 0.2.0 can update to with "Check for updates".
+
 ## 0.2.0 - 2026-12-30
 
 ### Added
