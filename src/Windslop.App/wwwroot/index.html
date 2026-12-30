@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'">
+<title>Windslop health check</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="page">
+  <div class="wrap">
+
+    <header class="top">
+      <div class="brand">
+        <svg aria-hidden="true" class="logo" width="40" height="40" viewBox="0 0 40 40" fill="none"><rect x="1" y="1" width="38" height="38" rx="9" fill="#151B23" stroke="#2B3440" stroke-width="2"></rect><path d="M8 21h6l3-8 5 15 3-7h7" stroke="#6CB6FF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+        <div class="brand-text">
+          <h1>Health check</h1>
+          <div id="machine" class="muted">Windslop</div>
+        </div>
+      </div>
+      <div class="actions">
+        <div class="badge">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8Z" stroke="#56D4B4" stroke-width="1.4"></path><circle cx="8" cy="8" r="2" stroke="#56D4B4" stroke-width="1.4"></circle></svg>
+          <span>Read-only scan · nothing was changed</span>
+        </div>
+        <button id="geek" type="button" class="btn" aria-pressed="false">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M5 4 1.5 8 5 12M11 4l3.5 4-3.5 4M9 2.5 7 13.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+          <span id="geek-label">Geek details: off</span>
+        </button>
+        <button id="scan" type="button" class="btn primary">Scan again</button>
+      </div>
+    </header>
+
+    <div id="status" class="status" role="status" aria-live="polite" hidden></div>
+
+    <main id="main"></main>
+
+    <footer class="foot">
+      <span>Step 1 of the tool: observe and check. This screen never changes anything on the PC.</span>
+      <span>Fixes come later, each one opt-in and reversible.</span>
+    </footer>
+
+  </div>
+</div>
+<div id="tip" class="tip" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

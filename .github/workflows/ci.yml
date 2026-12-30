@@ -1,0 +1,58 @@
+name: CI
+
+# Runs on every pull request and on main. The job name "Build and test" is the check that the
+# branch rules for main require, so do not rename it without updating .github/rulesets/main.json.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and test
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore Windslop.sln
+
+      - name: Build (a warning is an error)
+        run: dotnet build Windslop.sln -c Release --no-restore
+
+      - name: Test
+        run: dotnet test Windslop.sln -c Release --no-build
+
+      - name: Formatting
+        run: dotnet format Windslop.sln --verify-no-changes --no-restore
+
+      - name: User interface script parses
+        run: node --check src/Windslop.App/wwwroot/app.js
+
+      # A real scan on a PC that is nothing like a developer laptop: a server edition of Windows,
+      # no battery, no graphics card. It has to finish and give a result for every check.
+      - name: Scan this runner
+        shell: pwsh
+        run: |
+          $file = Join-Path $env:RUNNER_TEMP 'scan.json'
+          dotnet run --project src/Windslop.Cli -c Release --no-build -- --out $file
+          if ($LASTEXITCODE -ne 0) { throw "The scan exited with code $LASTEXITCODE." }
+          $scan = Get-Content $file -Raw | ConvertFrom-Json
+          if (-not $scan.toolVersion) { throw 'The scan has no tool version.' }
+          if ($scan.checks.Count -lt 10) { throw "Only $($scan.checks.Count) checks came back." }
+          $scan.checks | ForEach-Object { '{0,-11} {1,-18} {2}' -f $_.severity, $_.id, $_.title }
+          "Windslop $($scan.toolVersion): $($scan.checks.Count) checks in $($scan.durationSeconds) s"

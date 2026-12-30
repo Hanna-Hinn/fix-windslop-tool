@@ -1,0 +1,75 @@
+name: Bug report
+description: The app crashed, froze, would not start, or showed something broken.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please do not report security problems here: see the Security tab.
+
+        **Before you attach anything, read it.** A saved scan, a screenshot or a crash file describes your PC (programs, services, device names, folder names). Remove what you do not want to share.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to make it happen again
+      placeholder: |
+        1. Start the app
+        2. Click "Scan again"
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Windslop version
+      description: Turn on "Geek details" and read the line at the top of the window, or the first line of the crash file.
+      placeholder: 0.1.0+ff66a3a
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      description: Press Win+R, type winver, press Enter.
+      placeholder: Windows 11 24H2 (build 26100.2605)
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device
+      description: Maker and model, and whether it is a laptop or a desktop.
+      placeholder: HP Pavilion 15 laptop
+  - type: dropdown
+    id: scan-kind
+    attributes:
+      label: Which scan?
+      options:
+        - Normal scan
+        - Scan as administrator
+        - Command line (Windslop.Cli)
+        - It happened before any scan
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Crash file or error text
+      description: Crash files are saved in %LOCALAPPDATA%\Windslop\logs. Paste the text here after reading it.
+      render: text
+  - type: checkboxes
+    id: checked
+    attributes:
+      label: Before you send
+      options:
+        - label: I read everything I attached and removed what I do not want to be public.
+          required: true
+        - label: I looked for an existing issue about this.
+          required: true

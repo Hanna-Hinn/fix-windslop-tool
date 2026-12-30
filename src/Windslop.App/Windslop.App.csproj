@@ -1,0 +1,34 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>Windslop</AssemblyName>
+    <RootNamespace>Windslop.App</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4443.33" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Windslop.Core\Windslop.Core.csproj" />
+    <!-- The command-line scanner ships next to the app: "Scan as administrator" starts it through a Windows permission prompt. -->
+    <ProjectReference Include="..\Windslop.Cli\Windslop.Cli.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The UI is plain HTML, CSS and JavaScript: no build step. dev-scan.json is local test data and never ships. -->
+    <Content Include="wwwroot\**" Exclude="wwwroot\dev-scan.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Every copy of the app carries its licence and the notices of the components it ships with. -->
+    <Content Include="..\..\LICENSE" Link="LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

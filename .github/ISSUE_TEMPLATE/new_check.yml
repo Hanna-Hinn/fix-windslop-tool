@@ -1,0 +1,39 @@
+name: New check or improvement
+description: Suggest something the scan should look at, or a better way to show a result.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this find or solve?
+      description: Describe it the way the person at the PC experiences it, for example "the laptop wakes up in the bag".
+    validations:
+      required: true
+  - type: textarea
+    id: facts
+    attributes:
+      label: Where would the facts come from?
+      description: An event log and event id, a registry value, a Windows command, a WMI class. A guess is fine.
+  - type: textarea
+    id: advice
+    attributes:
+      label: What should the app tell the person to do?
+      description: And when would that advice be wrong or risky?
+  - type: dropdown
+    id: reach
+    attributes:
+      label: Which PCs does it apply to?
+      options:
+        - Any Windows PC
+        - Laptops only
+        - One maker or one kind of hardware
+        - Not sure
+    validations:
+      required: true
+  - type: checkboxes
+    id: readonly
+    attributes:
+      label: Read-only
+      description: The scan never changes the PC. Fixes are a later, separate step.
+      options:
+        - label: This can be checked without changing anything on the PC.
