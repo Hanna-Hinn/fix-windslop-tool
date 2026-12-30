@@ -123,10 +123,30 @@ jobs:
           }
 
           # What must be refused: a version that is not higher, and a release with nothing in it.
-          foreach ($refused in '99.0.0', '1.2', '100.0.0') {
+          foreach ($refused in '99.0.0', '1.2', '100.0.0', 'auto') {
             $failed = $false
             try { ./scripts/release.ps1 -Version $refused -Root $root } catch { $failed = $true }
             if (-not $failed) { throw "Version $refused should have been refused." }
+          }
+
+          # Left to the script, the number follows what is listed: something added or changed raises the middle
+          # number, fixes alone raise the last one. The first number is only raised when asked.
+          function Get-Prepared($version, $heading) {
+            $try = Join-Path $env:RUNNER_TEMP "release-script-$([guid]::NewGuid().ToString('N'))"
+            New-Item -ItemType Directory -Force $try | Out-Null
+            '<Project><PropertyGroup><Version>1.4.2</Version></PropertyGroup></Project>' | Set-Content (Join-Path $try 'Directory.Build.props')
+            "# Changelog`n`n## Unreleased`n`n### $heading`n`n- A thing.`n`n## 1.4.2 - 2026-01-01`n`n- Before.`n" | Set-Content (Join-Path $try 'CHANGELOG.md') -NoNewline
+            ./scripts/release.ps1 -Version $version -Root $try | Out-Null
+            (Select-Xml -Path (Join-Path $try 'Directory.Build.props') -XPath '//Version').Node.InnerText
+          }
+          $cases = @(
+            @('auto', 'Added', '1.5.0'), @('auto', 'Changed', '1.5.0'), @('auto', 'Removed', '1.5.0'),
+            @('auto', 'Fixed', '1.4.3'), @('auto', 'Security', '1.4.3'),
+            @('patch', 'Added', '1.4.3'), @('minor', 'Fixed', '1.5.0'), @('major', 'Fixed', '2.0.0'), @('1.4.10', 'Fixed', '1.4.10')
+          )
+          foreach ($case in $cases) {
+            $got = Get-Prepared $case[0] $case[1]
+            if ($got -ne $case[2]) { throw "From 1.4.2 with '$($case[0])' and something $($case[1]), the version should be $($case[2]), not $got." }
           }
           'The release script works.'
 
@@ -147,41 +167,10 @@ jobs:
         shell: pwsh
         run: ./scripts/package.ps1 -Runtime win-x64 -GetInnoSetup
 
+      # The same test the Release workflow runs on the setup program it is about to publish.
       - name: Install, run, update, uninstall
         shell: pwsh
-        run: |
-          $setup = (Get-ChildItem dist/*-setup.exe).FullName
-          $app = Join-Path $env:ProgramFiles 'Windslop'
-          $entry = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{0485C70A-F5CD-49B6-8709-8859D128AB3B}_is1'
-          $shortcut = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\Windslop.lnk'
-          function Invoke-Setup($file, $arguments) {
-            $run = Start-Process $file -ArgumentList $arguments -PassThru
-            if (-not $run.WaitForExit(300000)) { $run.Kill(); throw "$file did not finish." }
-            if ($run.ExitCode -ne 0) { throw "$file exited with code $($run.ExitCode)." }
-          }
-
-          # For all users: the app goes to Program Files, where only an administrator can change it.
-          Invoke-Setup $setup '/ALLUSERS /VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
-          foreach ($file in 'Windslop.exe', 'Windslop.Cli.exe', 'unins000.exe', 'wwwroot\updates.js', 'TERMS.md') {
-            if (-not (Test-Path (Join-Path $app $file))) { throw "$file was not installed." }
-          }
-          if (-not (Test-Path $shortcut)) { throw 'The Start menu shortcut is missing.' }
-          $installed = Get-ItemProperty $entry
-          "Installed: $($installed.DisplayName) $($installed.DisplayVersion) in $($installed.InstallLocation)"
-
-          & (Join-Path $app 'Windslop.Cli.exe') --setup
-          if ($LASTEXITCODE -ne 0) { throw "The installed scan helper exited with code $LASTEXITCODE." }
-
-          # An update is the same setup program run over the installed copy. It must not make a second copy.
-          Invoke-Setup $setup '/SILENT /NORESTART'
-          if ((Get-ItemProperty $entry).InstallLocation.TrimEnd('\') -ne $app) { throw 'The update went to another folder.' }
-
-          Invoke-Setup (Join-Path $app 'unins000.exe') '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
-          Start-Sleep -Seconds 3
-          if (Test-Path (Join-Path $app 'Windslop.exe')) { throw 'Uninstalling left the app behind.' }
-          if (Test-Path $entry) { throw 'Uninstalling left its entry in the list of installed apps.' }
-          if (Test-Path $shortcut) { throw 'Uninstalling left the Start menu shortcut.' }
-          'Installed, ran, updated and uninstalled.'
+        run: ./scripts/test-installer.ps1 -Setup (Get-ChildItem dist/*-x64-setup.exe).FullName
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

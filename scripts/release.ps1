@@ -9,6 +9,12 @@
                    CHANGELOG.md into "1.2.3 - <date>", leaving an empty "Unreleased" above it.
                    Refuses a version that is not higher than the current one, and a release with no changes listed.
 
+  -Version auto    The same, and the script works the number out from what is listed under "Unreleased":
+                   anything Added, Changed, Deprecated or Removed raises the middle number (0.2.0 to 0.3.0),
+                   fixes and security fixes alone raise the last one (0.2.0 to 0.2.1).
+                   "patch", "minor" and "major" choose which number to raise. The first number is never raised
+                   by "auto": that is a decision, so type "major" or the version itself.
+
   -Notes           Prints the part of CHANGELOG.md for the current version (or for -Version): the release notes.
 
   -NextTag         Prints the tag the current version should get, such as v1.2.3, or nothing when that version is
@@ -88,16 +94,26 @@ if ($Notes) {
     return
 }
 
-if ($Version -notmatch $versionForm) { throw "The version ($Version) is not of the form 1.2.3." }
-if ($Date -notmatch '^\d{4}-\d{2}-\d{2}$') { throw "The date ($Date) is not of the form 2026-12-31." }
 $current = Get-CurrentVersion
-if ([version]$Version -le [version]$current) { throw "Version $Version is not higher than the current version $current." }
-
 $changelog = Read-Text $changelogPath
-if ($null -ne (Get-Section $changelog.Text ([regex]::Escape($Version)))) { throw "CHANGELOG.md already has a part for version $Version." }
 $unreleased = Get-Section $changelog.Text 'Unreleased'
 if ($null -eq $unreleased) { throw 'CHANGELOG.md has no "## Unreleased" heading.' }
 if ($unreleased -notmatch '(?m)^- \S') { throw 'Nothing is listed under "Unreleased" in CHANGELOG.md, so there is nothing to release.' }
+
+if ($Version -in 'auto', 'patch', 'minor', 'major') {
+    $part = $Version
+    if ($part -eq 'auto') { $part = if ($unreleased -match '(?m)^### (Added|Changed|Deprecated|Removed)\s*$') { 'minor' } else { 'patch' } }
+    $now = [version]$current
+    $Version = switch ($part) {
+        'major' { "$($now.Major + 1).0.0" }
+        'minor' { "$($now.Major).$($now.Minor + 1).0" }
+        default { "$($now.Major).$($now.Minor).$($now.Build + 1)" }
+    }
+}
+if ($Version -notmatch $versionForm) { throw "The version ($Version) is not of the form 1.2.3, and is not auto, patch, minor or major." }
+if ($Date -notmatch '^\d{4}-\d{2}-\d{2}$') { throw "The date ($Date) is not of the form 2026-12-31." }
+if ([version]$Version -le [version]$current) { throw "Version $Version is not higher than the current version $current." }
+if ($null -ne (Get-Section $changelog.Text ([regex]::Escape($Version)))) { throw "CHANGELOG.md already has a part for version $Version." }
 
 $heading = [regex]'(?m)^## Unreleased[^\n]*\n(?:(?!^## ).*\n?)*'
 $newChangelog = $heading.Replace($changelog.Text, "## Unreleased`n`n## $Version - $Date`n`n$unreleased`n`n", 1)

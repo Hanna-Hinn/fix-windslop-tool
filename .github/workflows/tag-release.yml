@@ -2,7 +2,7 @@ name: Tag a release
 
 # When a new version number reaches main, this gives that commit its tag (v1.2.3) and starts the Release workflow
 # for it. Nobody pushes the tag by hand, so it always matches the version and always is on main.
-# It publishes nothing: the Release workflow makes a draft, and a maintainer publishes it.
+# The Release workflow then tests, builds and publishes. Merging the release pull request is the decision to release.
 on:
   push:
     branches: [main]
@@ -46,4 +46,4 @@ jobs:
           # A tag made by a workflow does not start other workflows by itself, so the Release workflow is started here.
           gh workflow run release.yml --ref $tag
           if ($LASTEXITCODE -ne 0) { throw "The tag $tag exists, but starting the Release workflow failed. Start it by hand: Actions, Release, Run workflow, and pick the tag." }
-          "Tagged $env:GITHUB_SHA as ``$tag`` and started the Release workflow. It makes a **draft** release to read and publish." >> $env:GITHUB_STEP_SUMMARY
+          "Tagged $env:GITHUB_SHA as ``$tag`` and started the Release workflow. It tests, builds and **publishes** the release." >> $env:GITHUB_STEP_SUMMARY

@@ -231,15 +231,16 @@ Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT
 
 ## Releases
 
-For maintainers, a release is three clicks. The rest is done by workflows.
+For maintainers, a release is two steps. The rest is done by workflows.
 
-1. **Start it.** Actions, "Prepare a release", "Run workflow", and type the new version, such as `0.2.0`. The workflow sets `<Version>` in `Directory.Build.props`, moves the "Unreleased" part of `CHANGELOG.md` under that version, and pushes this to a branch `release/v0.2.0`. It refuses a version that is not higher than the current one, and a release with nothing listed under "Unreleased".
-2. **Merge it.** Open the pull request from the link in that run's summary, read the changelog in it, and merge it when its checks have passed. The merge tags the commit `v0.2.0` and starts the Release workflow, which tests, runs `scripts/package.ps1` to build the setup programs and zips for x64 and ARM64, attaches checksums and a provenance attestation, and creates a **draft** release whose notes start with the changelog.
-3. **Publish it.** Read the draft under Releases and publish it.
+1. **Start it.** Actions, "Prepare a release", "Run workflow". Leave the version at `auto`, or type `patch`, `minor`, `major` or a version such as `0.3.0`. With `auto` the number follows the changelog: anything listed under "Unreleased" as Added, Changed, Deprecated or Removed raises the middle number (0.2.0 to 0.3.0), and fixes alone raise the last one (0.2.0 to 0.2.1). The workflow sets `<Version>` in `Directory.Build.props`, moves the "Unreleased" part of `CHANGELOG.md` under that version, and pushes this to a branch such as `release/v0.3.0`. It refuses a release with nothing listed under "Unreleased".
+2. **Merge it.** Open the pull request from the link in that run's summary, read the changelog in it, and merge it when its checks have passed. **Merging is the release.** The merge tags the commit and starts the Release workflow, which runs the tests, runs `scripts/package.ps1` to build the setup programs and zips for x64 and ARM64, installs, runs, updates and uninstalls the x64 setup program on the build server (`scripts/test-installer.ps1`), attaches checksums and a provenance attestation, and publishes the release with the changelog as its notes.
 
-Two steps are left to a person on purpose. Merging decides what goes into a release. Publishing decides when installed copies are offered it: an app that updates itself should not get a new version because a workflow ran.
+Nothing is published when a test or the install check fails: fix it on `main`, then start the Release workflow again for the same tag (Actions, "Release", "Run workflow", pick the tag). To call a release off before it happens, close its pull request and delete the branch.
 
-`scripts/release.ps1 -Version 0.2.0` makes the edits of step 1 on your own PC, if you would rather open that pull request yourself. Merging it has the same effect.
+There is no separate "publish" step, so the pull request is the place to look twice: from the moment it is merged and the workflow is green, installed copies are offered that version. A release that turns out to be bad is taken back by deleting it under Releases (installed copies then no longer see it) and releasing a fixed version with a higher number.
+
+`scripts/release.ps1 -Version auto` makes the edits of step 1 on your own PC, if you would rather open that pull request yourself. Merging it has the same effect.
 
 Installed copies find a release through "Check for updates" only once it is published: a draft or a pre-release is never offered. The app looks for the files `Windslop-<version>-win-<arch>-setup.exe` and `SHA256SUMS.txt` in the release, so do not rename or remove them.
 
