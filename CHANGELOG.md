@@ -4,6 +4,10 @@ Changes that matter to people using the app. The format follows [Keep a Changelo
 
 ## Unreleased
 
+### Fixed
+
+- After an update, the downloaded setup program (about 47 MB) stayed in `%LOCALAPPDATA%\Windslop\updates` until the next update replaced it. The app now removes it when it starts.
+
 ## 0.2.1 - 2026-12-30
 
 ### Changed
